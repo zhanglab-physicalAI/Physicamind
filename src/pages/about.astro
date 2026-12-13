@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+---
+<BaseLayout title="About" page="about" description="Physicamind. Who We Are."
+  next={{ href: url('technology'), label: 'Technology' }}>
+  <section class="about-section section">
+    <div class="shell">
+      <div class="about-opening">
+        <div class="page-heading">
+          <div class="chapter"><span class="marker"></span>About</div>
+          <h1>Who We Are</h1>
+          <p class="lead">We are a team of MIT and Carnegie Mellon PhDs, scientists, and engineers with deep expertise in artificial intelligence, semiconductor physics, and integrated circuits. We share a common ambition to advance the physical substrate of computing through artificial intelligence.</p>
+        </div>
+        <figure class="feedback-figure" aria-label="Feedback loop between artificial intelligence and physical computing">
+          <canvas id="feedback-art" aria-hidden="true"></canvas>
+          <figcaption><span><i></i>Artificial intelligence</span><span><i></i>Physical computing</span></figcaption>
+        </figure>
+      </div>
+      <div class="vision-text">
+        <div class="vision-tabs" aria-label="Company perspective">
+          <button type="button" id="vision-tab" data-panel="vision">Our Vision</button>
+          <button type="button" id="mission-tab" data-panel="mission">Our Mission</button>
+        </div>
+        <div id="vision" class="vision-panel">
+          <h2>Physical Recursive Self-Improvement.</h2>
+          <p>The transformative potential of artificial intelligence extends far beyond the digital world. Coding is only the beginning. What comes next is the ability to understand, discover, and engineer the physical world.</p>
+          <p>We believe semiconductor physics represents one of the most consequential frontiers for artificial intelligence. By advancing the physical substrate of computing, AI can accelerate its own evolution — more powerful intelligence enables better computing, and better computing enables more powerful intelligence.</p>
+          <p>We envision a new era of physical recursive self-improvement, driving computation ever closer to the fundamental limits of physics.</p>
+        </div>
+        <div id="mission" class="vision-panel">
+          <h2>Build Superintelligence to Accelerate Computing.</h2>
+          <p>We are building superintelligence as a discovery engine to accelerate and reinvent computing from its physical foundations. We aim to solve the most challenging problems in computing technology—from semiconductor manufacturing, advanced packaging, and integrated circuit design to the discovery of new materials, devices, and fundamental physical mechanisms for computation.</p>
+          <p>Our ambition is not only to accelerate the evolution of existing technologies but also to discover fundamentally new ways to compute.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script>import '../scripts/instruments.js';</script>
+</BaseLayout>

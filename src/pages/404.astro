@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/url';
+---
+<BaseLayout title="Page not found" page="404" description="Page not found."
+  next={{ href: url(), label: 'Home', small: 'Return to' }}>
+  <section class="section">
+    <div class="shell page-heading">
+      <div class="chapter"><span class="marker"></span>404</div>
+      <h1>Page not found.</h1>
+      <p class="lead" style="margin-top:18px">The address does not match a page on this site.</p>
+    </div>
+  </section>
+</BaseLayout>
