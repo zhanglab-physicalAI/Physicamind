@@ -1,77 +1,77 @@
 ---
 import '../styles/styles.css';
+import Icon from '../components/Icon.astro';
 import { siteConfig } from '../site.config';
 import { url } from '../lib/url';
 
 interface Props {
-  title: string;
-  description: string;
   page: 'index' | 'about' | 'technology' | 'careers' | 'contact' | '404';
-  next?: { href: string; label: string; small?: string };
-  footer?: boolean;
+  title?: string; // the home page has none and uses the tagline
+  description: string;
+  next?: { href: string; label: string; small?: string }; // link in the footer; no footer without it
 }
 
-const { title, description, page, next, footer = true } = Astro.props;
+const { page, title, description, next } = Astro.props;
+const { name, tagline, allowIndexing } = siteConfig;
 
 const nav = [
-  { key: 'about', label: 'About', href: url('about') },
-  { key: 'technology', label: 'Technology', href: url('technology') },
-  { key: 'careers', label: 'Careers', href: url('careers') },
-  { key: 'contact', label: 'Contact', href: url('contact') },
+  { page: 'about', label: 'About' },
+  { page: 'technology', label: 'Technology' },
+  { page: 'careers', label: 'Careers' },
+  { page: 'contact', label: 'Contact' },
 ];
-const home = url();
-const fullTitle = page === 'index' ? `${siteConfig.name} — ${siteConfig.tagline}` : `${title} — ${siteConfig.name}`;
-const ogImage = new URL(url('assets/film-poster.jpg'), Astro.site).href;
-const canonical = new URL(Astro.url.pathname.replace(/(index)?\.html$/, ''), Astro.site).href;
+const fullTitle = title ? `${title} — ${name}` : `${name} — ${tagline}`;
+const canonical = new URL(Astro.url.pathname.replace(/(index)?\.html$/, ''), Astro.site);
+const ogImage = new URL(url('assets/film-poster.jpg'), Astro.site);
 ---
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#030817">
-  {!siteConfig.allowIndexing && <meta name="robots" content="noindex, nofollow">}
+  <title>{fullTitle}</title>
   <meta name="description" content={description}>
+  {!allowIndexing && <meta name="robots" content="noindex, nofollow">}
+  <meta name="theme-color" content="#030817">
+  <link rel="icon" href={url('assets/favicon.png')} type="image/png">
   <link rel="canonical" href={canonical}>
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content={siteConfig.name}>
+  <meta property="og:site_name" content={name}>
+  <meta property="og:url" content={canonical}>
   <meta property="og:title" content={fullTitle}>
   <meta property="og:description" content={description}>
   <meta property="og:image" content={ogImage}>
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href={url('assets/favicon.png')} type="image/png">
-  <title>{fullTitle}</title>
-  <slot name="head" />
 </head>
 <body data-page={page}>
-  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="arrow-up-right" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
-    <symbol id="arrow-right" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
-    <symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
-    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
-    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16m-8-8v16"/></symbol>
-    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/></symbol>
-  </svg>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="topbar"><div class="shell header-inner">
-    <a class="brand" href={home} aria-label={`${siteConfig.name} home`} aria-current={page === 'index' ? 'page' : undefined}><img src={url('assets/brand-light.png')} alt={siteConfig.name} width="178" height="26"></a>
-    <div class="header-tools">
-      <nav id="navigation" aria-label="Main navigation">
-        {nav.map(item => <a href={item.href} aria-current={item.key === page ? 'page' : undefined}>{item.label}</a>)}
-      </nav>
-      <button class="mobile-nav-button" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Open navigation"><span></span><span></span></button>
+  <header class="topbar">
+    <div class="shell header-inner">
+      <a class="brand" href={url()} aria-label={`${name} home`} aria-current={page === 'index' ? 'page' : undefined}>
+        <img src={url('assets/brand-light.png')} alt={name} width="178" height="26">
+      </a>
+      <div class="header-tools">
+        <nav id="navigation" aria-label="Main navigation">
+          {nav.map(item => <a href={url(item.page)} aria-current={item.page === page ? 'page' : undefined}>{item.label}</a>)}
+        </nav>
+        <button class="mobile-nav-button" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Open navigation"><span></span><span></span></button>
+      </div>
     </div>
-  </div></header>
+  </header>
   <main id="main">
     <slot />
   </main>
-  {footer && (
-    <footer><div class="shell footer-inner">
-      <a class="brand" href={home} aria-label={`${siteConfig.name} home`}><img src={url('assets/brand-light.png')} alt={siteConfig.name} width="178" height="26"></a>
-      {next && <a class="next-page" href={next.href}><small>{next.small ?? 'Next'}</small>{next.label} <svg class="icon" aria-hidden="true"><use href="#arrow-right"/></svg></a>}
-    </div></footer>
+  {next && (
+    <footer>
+      <div class="shell footer-inner">
+        <a class="brand" href={url()} aria-label={`${name} home`}>
+          <img src={url('assets/brand-light.png')} alt={name} width="178" height="26">
+        </a>
+        <a class="next-page" href={next.href}><small>{next.small ?? 'Next'}</small>{next.label}<Icon name="arrow-right" /></a>
+      </div>
+    </footer>
   )}
   <slot name="after" />
-  <script>import '../scripts/site.js';</script>
+  <script>import '../scripts/navigation.js';</script>
 </body>
 </html>

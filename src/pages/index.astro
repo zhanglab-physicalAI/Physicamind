@@ -1,17 +1,20 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
 import { url } from '../lib/url';
 ---
-<BaseLayout title="Home" page="index" footer={false}
-  description="Physicamind. Build Superintelligence to Accelerate Computing.">
+<BaseLayout page="index" description="Physicamind. Build Superintelligence to Accelerate Computing.">
   <section class="hero" aria-labelledby="hero-heading">
     <div class="hero-film" role="img" aria-label="A silicon crystal, wafer inspection and circuit layout lead into a die turning and seating in its package. An automated electrical test follows.">
-      <video id="ambient" poster={url('assets/film-opening.webp')} muted playsinline preload="none" tabindex="-1" disablepictureinpicture data-src={url('assets/atom-to-chip.mp4')} data-src-webm={url('assets/atom-to-chip.webm')}></video>
-      <canvas id="film-frames" width="480" height="270" hidden></canvas>
+      <video poster={url('assets/film-opening.webp')} muted playsinline preload="none" tabindex="-1" disablepictureinpicture>
+        <source src={url('assets/atom-to-chip.mp4')} type="video/mp4">
+        <source src={url('assets/atom-to-chip.webm')} type="video/webm">
+      </video>
+      <canvas width="480" height="270" hidden></canvas>
     </div>
     <div class="hero-copy shell">
       <h1 id="hero-heading"><span>Build Superintelligence</span> <span>to Accelerate Computing</span></h1>
-      <a class="home-next" href={url('about')} aria-label="Continue to About" title="Continue to About"><svg class="icon" aria-hidden="true"><use href="#arrow-right"/></svg></a>
+      <a class="home-next" href={url('about')} aria-label="Continue to About" title="Continue to About"><Icon name="arrow-right" /></a>
     </div>
   </section>
   <script>import '../scripts/film-player.js';</script>

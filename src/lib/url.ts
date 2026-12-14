@@ -1,5 +1,4 @@
-// Join a site path to the deploy base (for example "/physicamind-site/").
+// Adds the deploy base path, for example "/Physicamind/", to a path on this site.
 export function url(path = ''): string {
-  const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-  return base + path.replace(/^\//, '');
+  return import.meta.env.BASE_URL.replace(/\/?$/, '/') + path;
 }
