@@ -1,11 +1,13 @@
-// The five drawings in the atom-to-board zoom, each in its own local coordinates.
+// The five drawings in the atom-to-package zoom, each in its own local coordinates.
 // Every scene has a fixed place in the next larger one, so the camera can move through all of them.
+// x runs left to right, y toward the viewer and z up. The viewer looks from the front left, above.
 import { clamp, face, mix, random, stroke, TAU } from '../lib/canvas.js';
 
 // All scenes share this oblique projection.
 export const project = ([x, y, z = 0]) => [x + .37 * y, .67 * y - .205 * x - .86 * z];
 
 const rect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+const box = (x0, x1, y0, y1) => rect(x0, y0, x1 - x0, y1 - y0);
 const chamfered = (x, y, w, h, r) => [
   [x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r],
   [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r],
@@ -24,30 +26,29 @@ function metal(g, a, b, c) {
 }
 
 // An extruded outline: the sides that face the viewer, then the top.
-function solid(g, outline, top, bottom, { fill, front, side, edge }) {
+function solid(g, outline, bottom, top, { fill, front, side, edge }, width = .003) {
   const a = lift(outline, top), b = lift(outline, bottom);
   for (let i = 0; i < a.length; i++) {
     const j = (i + 1) % a.length;
     if (a[j][0] >= a[i][0]) continue;
     const facesFront = Math.abs(outline[j][0] - outline[i][0]) > Math.abs(outline[j][1] - outline[i][1]);
-    face(g, [a[i], a[j], b[j], b[i]], facesFront ? front : side, undefined, .003);
+    face(g, [a[i], a[j], b[j], b[i]], facesFront ? front : side, undefined, width);
   }
-  face(g, a, fill, edge, .003);
+  face(g, a, fill, edge, width);
 }
 
-function copper(g, route, width, z) {
-  line(g, route.map(([x, y]) => [x, y, z]), '#685044', width);
-  line(g, route.map(([x, y]) => [x, y, z]), '#d9a373', width * .73);
-  line(g, route.map(([x, y]) => [x, y, z + .002]), '#f6cd9b', width * .21);
-}
-
-function hole(g, x, y, r, z, center = '#0b1720') {
-  for (const [radius, ink] of [[r, '#a3815d'], [r * .83, '#ebc89c'], [r * .59, center]]) {
-    const circle = Array.from({ length: 30 }, (_, i) =>
-      [x + radius * Math.cos(TAU * i / 30), y + radius * Math.sin(TAU * i / 30)]);
-    plate(g, circle, z, ink);
-  }
-}
+// Material looks: top, front face, side face and edge highlight.
+const look = (fill, front, side, edge) => ({ fill, front, side, edge });
+const looks = {
+  silicon: look('#86b6dd', '#5d8cb8', '#6e9dc8', '#d3ebfa'),
+  gate: look('#a9b6c6', '#6f7e93', '#86949f', '#e4ecf3'),
+  spacer: look('#c4d1db', '#8e9cab', '#a2b0bd', '#eef4f8'),
+  nType: look('#4f8fb8', '#2f6489', '#3b759c', '#8fd0ea'),
+  pType: look('#b07a92', '#7c4b62', '#8f5b72', '#e2a9bd'),
+  copper: look('#d9a373', '#8a6045', '#a87556', '#f6cd9b'),
+  contact: look('#bcc8cf', '#7d8a94', '#919ea8', '#eef3f5'),
+  dielectric: look('rgba(52,72,102,.45)', 'rgba(36,52,78,.45)', 'rgba(44,62,90,.45)', 'rgba(150,180,215,.5)'),
+};
 
 // ---------------------------------------------------------------------------------------------
 // Silicon atom, inside a faded diamond lattice
@@ -130,302 +131,244 @@ function drawAtom(g, opacity) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Transistor
+// Gate-all-around nanosheet transistor with a backside power contact, in a section through the
+// gate. The channel runs along x, from the source (left) to the drain (right).
 
-function drawTransistor(g, polarity) {
-  const [doped, dopedEdge] = polarity === 'p' ? ['#ab7188', '#df9fae'] : ['#4784aa', '#78c9df'];
-  solid(g, rect(-1.23, -.60, 2.46, 1.20), 0, -.36,
-    { fill: metal(g, '#384d72', '#6582a4', '#425b79'), front: '#28364e', side: '#344761', edge: '#8aa3bd' });
-  for (const [left, right] of [[-1.08, -.23], [.23, 1.08]]) {
-    // The source and drain extend below the oxide into the front section face.
-    plate(g, rect(left, -.46, right - left, 1.06), .002, doped, dopedEdge, .007);
-    const junction = [[left, .60, 0], [right, .60, 0], [right - .045, .60, -.10], [left + .045, .60, -.10]];
-    face(g, junction.map(project), doped, dopedEdge, .005);
+const sheets = [[.07, .13], [.21, .27], [.35, .41]]; // bottom and top of each nanosheet
+const sheetWidth = .3, gateLength = .17, gateTop = .55;
+const atomSite = [0, sheetWidth, .24]; // in the middle nanosheet, on the section face
+
+function drawTransistor(g, polarity = 'n') {
+  const doped = polarity === 'p' ? looks.pType : looks.nType;
+  // Backside: the power rail, the nano-TSV to the source, and the dielectric around it.
+  solid(g, box(-.85, .85, -.45, .45), -.46, -.36, { ...looks.copper, fill: metal(g, '#b9855e', '#efc195', '#b48663') });
+  solid(g, box(-.58, -.42, .2, .34), -.36, 0, looks.copper);
+  solid(g, box(-.85, .85, -.45, .45), -.36, -.03, looks.dielectric);
+  solid(g, box(-.85, .85, -.45, .45), -.03, 0, look('#3a4d68', '#26354b', '#2f4059', '#7d97b5'));
+
+  // Drain, then the gate region, then the source: from back to front along the view.
+  solid(g, chamfered(.22, -.36, .6, .72, .06), 0, .48, doped);
+  drawGateStack(g);
+  solid(g, chamfered(-.82, -.36, .6, .72, .06), 0, .48, doped);
+
+  // Front side: drain contact and gate contact, each to a signal wire.
+  solid(g, box(.42, .62, -.14, .14), .48, .74, looks.contact);
+  solid(g, box(-.07, .07, -.32, -.18), gateTop, .74, looks.contact);
+  solid(g, box(.36, .68, -.42, .42), .74, .8, looks.copper);
+  solid(g, box(-.13, .13, -.45, .45), .74, .8, looks.copper);
+}
+
+// The gate wraps every nanosheet. Its front wall is cut away at y = sheetWidth, so the section
+// shows gate metal and high-k dielectric between and around the sheets.
+function drawGateStack(g) {
+  const x0 = -gateLength, x1 = gateLength, back = -.46;
+  solid(g, box(x0 - .05, x1 + .05, back, -sheetWidth), 0, gateTop, looks.spacer);
+  solid(g, box(x0, x1, back, -sheetWidth), 0, gateTop, looks.gate);
+  let below = 0;
+  for (const [bottom, top] of sheets) {
+    solid(g, box(x0, x1, -sheetWidth, sheetWidth), below, bottom, looks.gate);
+    // Inner spacers between the sheets, on both sides of the gate.
+    for (const [a, b] of [[x1, x1 + .05], [x0 - .05, x0]]) solid(g, box(a, b, -sheetWidth, sheetWidth), below, bottom, looks.spacer);
+    solid(g, box(x0 - .05, x1 + .05, -sheetWidth, sheetWidth), bottom, top, looks.silicon);
+    // High-k dielectric around the sheet, seen on the section face.
+    line(g, [[x0, sheetWidth, bottom - .006], [x1, sheetWidth, bottom - .006]], '#8fe3dc', .006);
+    line(g, [[x0, sheetWidth, top + .006], [x1, sheetWidth, top + .006]], '#8fe3dc', .006);
+    below = top;
   }
-  const contact = { fill: metal(g, '#96b2c5', '#e0e7e7', '#8ca0b2'), front: '#697e91', side: '#8597a6', edge: '#e4eff2' };
-  for (const x of [-.80, .80]) solid(g, chamfered(x - .16, -.23, .32, .46, .036), .115, .004, contact);
-  solid(g, rect(-.31, -.55, .62, 1.1), .057, .005,
-    { fill: '#8ad5d4', front: '#538d9c', side: '#5a9ba3', edge: '#b4ede6' });
-  solid(g, chamfered(-.265, -.57, .53, 1.14, .023), .295, .057,
-    { fill: metal(g, '#d1a173', '#f0c397', '#b68d78'), front: '#9a705a', side: '#bc8c6e', edge: '#ffe1b7' });
-  // Gate metal laminations and the dielectric spacers beside the gate.
-  for (const z of [.10, .15, .20, .25]) line(g, [[-.24, .57, z], [.24, .57, z]], 'rgba(255,220,180,.45)', .006);
-  for (const x of [-.315, .271]) {
-    solid(g, rect(x, -.54, .045, 1.08), .197, .057,
-      { fill: '#acbfcc', front: '#768a9f', side: '#7d95a2', edge: '#d0dee1' });
+  solid(g, box(x0 - .05, x1 + .05, back, sheetWidth), below, gateTop, looks.spacer);
+  solid(g, box(x0, x1, back, sheetWidth), below, gateTop, looks.gate);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Standard cell: nanosheet transistors on two rows (n-type in front, p-type behind), backside
+// power rails under each row, nano-TSVs to the sources, and signal wires on the front side.
+
+const cellDevice = .3; // scale of the transistor scene inside the cell
+const rows = [{ y: -.45, polarity: 'p' }, { y: .45, polarity: 'n' }];
+const gatesX = [1, .5, 0, -.5, -1];
+const u = cellDevice; // shorthand for heights taken from the transistor scene
+
+function drawCell(g) {
+  solid(g, box(-1.4, 1.4, -1, 1), -.2, -.14, look('#24344c', '#1a273a', '#203046', '#5f7894'));
+  for (const { y } of rows) {
+    solid(g, box(-1.62, 1.35, y - .14, y + .14), -.46 * u, -.36 * u, { ...looks.copper, fill: metal(g, '#b9855e', '#efc195', '#b48663') });
+  }
+  solid(g, box(-1.4, 1.4, -1, 1), -.36 * u, -.03 * u, looks.dielectric);
+  for (const { y } of rows) {
+    // Nano-TSVs from every source down to the rail.
+    for (const x of [-.75, .25]) solid(g, box(x - .025, x + .025, y - .02, y + .02), -.36 * u, 0, looks.copper);
+  }
+  solid(g, box(-1.4, 1.4, -1, 1), -.03 * u, 0, look('#3a4d68', '#26354b', '#2f4059', '#7d97b5'));
+  // Each row from back to front, and within a row from right to left, so nearer parts cover
+  // farther ones. The gates run across both rows, so each row draws its half of every gate.
+  for (const [index, { y, polarity }] of rows.entries()) {
+    const doped = polarity === 'p' ? looks.pType : looks.nType;
+    const span = index === 0 ? [-.78, 0] : [0, .78];
+    const parts = [
+      ...[1.22, .75, .25, -.25, -.75, -1.22].map(x => ({ x, draw: () => {
+        const w = Math.abs(x) > 1 ? .26 : .36;
+        solid(g, chamfered(x - w / 2, y - .11, w, .22, .02), 0, .48 * u, doped);
+      } })),
+      ...gatesX.map(x => ({ x, draw: () => {
+        solid(g, box(x - .065, x + .065, ...span), 0, gateTop * u, looks.spacer);
+        solid(g, box(x - .05, x + .05, ...span), 0, gateTop * u + .003, looks.gate);
+      } })),
+    ];
+    for (const part of parts.sort((a, b) => b.x - a.x)) part.draw();
+    for (const x of [.75, -.25]) solid(g, box(x - .05, x + .05, y - .04, y + .04), .48 * u, .74 * u, looks.contact);
+  }
+  // Front-side signal wires: four tracks along the row, and two crossing wires above them.
+  for (const y of [-.72, -.18, .18, .72]) {
+    solid(g, box(-1.35, 1.35, y - .035, y + .035), .74 * u, .8 * u, look('rgba(217,163,115,.78)', 'rgba(138,96,69,.78)', 'rgba(168,117,86,.78)', 'rgba(246,205,155,.9)'));
+  }
+  for (const x of [-.6, .6]) {
+    solid(g, box(x - .04, x + .04, -.9, .9), .9 * u, .97 * u, look('rgba(217,163,115,.7)', 'rgba(138,96,69,.7)', 'rgba(168,117,86,.7)', 'rgba(246,205,155,.85)'));
   }
 }
 
 // ---------------------------------------------------------------------------------------------
-// CMOS inverter: two transistors, supply rails and the input and output wiring
+// Compute chiplet: compute units, a band of SRAM cache and a die-to-die interface
 
-const nmosY = .52, pmosY = -.53, deviceScale = .46;
+const cellX = -.98, cellY = .26, cellZ = .012, cellScale = .045;
 
-function drawInverter(g) {
-  solid(g, chamfered(-1.2, -1.05, 2.4, 2.10, .06), -.045, -.18,
-    { fill: metal(g, '#354762', '#546981', '#373f55'), front: '#25354d', side: '#314158', edge: '#7892aa' });
-  // The n-well sits under the p-channel device.
-  plate(g, rect(-1.13, -.99, 2.26, .94), -.041, '#57495e', '#927386', .008);
-  plate(g, rect(-1.13, .03, 2.26, .95), -.041, '#364f69', '#6188a4', .008);
-  for (const [y, polarity] of [[pmosY, 'p'], [nmosY, 'n']]) {
-    g.save();
-    g.translate(...project([0, y, .02]));
-    g.scale(deviceScale, deviceScale);
-    drawTransistor(g, polarity);
-    g.restore();
+function drawChiplet(g) {
+  solid(g, chamfered(-1.9, -1.15, 3.8, 2.3, .05), -.12, 0,
+    { fill: metal(g, '#2d3f55', '#4b6178', '#30475c'), front: '#223043', side: '#3a4b62', edge: '#b4bfc8' });
+  const next = random(77);
+  // Compute units: two blocks of 3 by 4, each unit with vector lanes, registers and local memory.
+  for (const [bx, by] of [[-1.72, -1.0], [-1.72, .14]]) {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const x = bx + i * .58, y = by + j * .29, w = .54, h = .26;
+      plate(g, rect(x, y, w, h), .004, '#5d7891', '#91aabb', .005);
+      for (let k = 0; k < 8; k++) line(g, [[x + .03, y + .03 + k * .026, .006], [x + .3, y + .03 + k * .026, .006]], k % 2 ? '#a9bfcf' : '#7f9cb3', .006);
+      plate(g, rect(x + .33, y + .03, .18, .09), .006, '#8a7a9a', '#b9a9c8', .004);
+      plate(g, rect(x + .33, y + .14, .18, .09), .006, '#6f8f88', '#a6c4bc', .004);
+      if (next() < .5) plate(g, rect(x + .03, y + .03, .05, .05), .007, '#c9b38f');
+    }
   }
-  // The wiring meets the contacts of the transistors drawn above.
-  const rails = [[pmosY, -.93], [nmosY, .93]];
-  const drainX = .8 * deviceScale, gateZ = .02 + deviceScale * .295, drainZ = .02 + deviceScale * .115;
-  for (const [y, rail] of rails) {
-    copper(g, [[-drainX, y], [-drainX, rail]], .045, .082);
-    copper(g, [[-1.12, rail], [1.12, rail]], .095, .082);
+  // Shared SRAM cache between the two blocks.
+  plate(g, rect(-1.72, -.12, 2.28, .22), .004, '#3f5a73', '#8fb0c8', .006);
+  for (let k = 0; k < 36; k++) {
+    const x = -1.7 + k * .063;
+    line(g, [[x, -.1, .006], [x, .08, .006]], k % 6 === 0 ? '#c9d3a8' : '#7895ac', .004);
   }
-  copper(g, [[0, pmosY], [0, nmosY]], .046, gateZ);
-  copper(g, [[-1.15, 0], [0, 0]], .052, gateZ);
-  copper(g, [[drainX, pmosY], [drainX, nmosY]], .049, drainZ + .013);
-  copper(g, [[drainX, 0], [1.14, 0]], .055, drainZ + .013);
-  for (const y of [pmosY, nmosY]) {
-    plate(g, rect(-.045, y - .045, .09, .09), gateZ + .004, '#f7dfaf', '#9b7f66', .005);
-    plate(g, rect(drainX - .045, y - .045, .09, .09), drainZ + .017, '#edc794', '#9b7f66', .005);
+  // Die-to-die interface: a dense field of hybrid-bond pads.
+  plate(g, rect(.66, -1.02, 1.12, 2.04), .004, '#40566f', '#9fb5c8', .006);
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 30; j++) {
+    plate(g, rect(.7 + i * .068, -.99 + j * .067, .034, .034), .006, j % 5 === 0 ? '#e6cfa3' : '#c8b28c');
   }
-  // Well and body taps to the supply rails.
-  for (const [y, rail] of rails) {
-    solid(g, rect(-.88, y - .085, .15, .17), .082, -.037,
-      { fill: '#a3adac', front: '#697881', side: '#768792', edge: '#d1d6ca' });
-    copper(g, [[-.805, y], [-.805, rail]], .036, .082);
-  }
+  // This window is exactly the floor area of the standard-cell scene.
+  plate(g, chamfered(cellX - 1.4 * cellScale, cellY - 1 * cellScale, 2.8 * cellScale, 2 * cellScale, .004),
+    cellZ, '#476577', '#d6b47f', .006);
 }
 
 // ---------------------------------------------------------------------------------------------
-// Chip die: standard cells, analog blocks, memory banks, routing and the pad ring
+// Chiplet package: eight compute chiplets hybrid bonded onto two base dies, eight HBM stacks,
+// a silicon interposer and the package substrate.
 
-const cellX = -.426, cellY = .1545, cellZ = .03, cellScale = .049;
-const padX = i => -1.15 + i * .115, padY = i => -.73 + i * .122;
+const chipletX = .51, chipletY = .2375, chipletZ = .16, chipletScale = .2;
 
-function drawStandardCells(g) {
-  for (let row = 0; row < 9; row++) {
-    for (let col = 0; col < 8; col++) {
-      if (row === 7 && col === 4) continue; // the detailed inverter goes here
-      const x = -1.14 + col * .16, y = -.76 + row * .123, key = row * 13 + col * 37;
-      plate(g, rect(x, y, .148, .107), .013,
-        ['#7e93a4', '#879185', '#856e7a', '#898665', '#6d8299'][key % 5], '#334251', .006);
-      for (let k = 0; k < 4; k++) {
-        const trackY = y + .012 + k * .024, end = x + .138 - key % 4 * .008;
-        line(g, [[x + .008, trackY, .015], [end, trackY, .015]], k % 2 ? '#c2b58f' : '#a4aab0', .0035);
-      }
-    }
+function drawHbm(g, x, y) {
+  solid(g, box(x, x + .62, y, y + .4), .05, .075, look('#4b5868', '#323c48', '#3b4654', '#8796a8'));
+  for (let layer = 0; layer < 12; layer++) {
+    const z0 = .075 + layer * .016;
+    solid(g, box(x, x + .62, y, y + .4), z0, z0 + .014,
+      look(layer === 11 ? '#5a6878' : '#46525f', layer % 2 ? '#2c353f' : '#36414d', '#3d4855', '#8a99aa'), .002);
   }
+  plate(g, rect(x + .04, y + .04, .54, .32), .268, '#606f80', '#9aa9b8', .003);
 }
 
-function drawAnalogBlocks(g) {
-  for (let i = 0; i < 4; i++) {
-    const x = -1.15 + i * .305, z = .019;
-    plate(g, rect(x, .405, .272, .29), .016, '#62767e', '#a7a698', .007);
-    for (let j = 0; j < 9; j++) {
-      const y = .423 + j * .028;
-      line(g, [[x + .016, y, z], [x + .106, y, z], [x + .13, y + .012, z], [x + .251, y + .012, z]],
-        j % 3 === 0 ? '#d1b999' : '#a1b0aa', .006);
+function drawPackage(g) {
+  solid(g, chamfered(-2.3, -1.45, 4.6, 2.9, .08), -.14, 0,
+    { fill: metal(g, '#1d3b40', '#2c5157', '#203f45'), front: '#172a2f', side: '#1c3439', edge: '#5f8c88' });
+  // Land-side capacitors along the substrate edge.
+  for (let i = 0; i < 14; i++) {
+    for (const y of [-1.3, 1.2]) solid(g, box(-2 + i * .3, -1.88 + i * .3, y, y + .08), 0, .035, look('#a69379', '#726454', '#817463', '#d8c7aa'));
+  }
+  solid(g, box(-1.95, 1.95, -1.15, 1.15), 0, .05, { fill: metal(g, '#5b6b7e', '#8796a8', '#5f6f82'), front: '#3e4a59', side: '#4a5868', edge: '#c3ced8' });
+  // The right-hand HBM stacks lie behind the base dies and the left-hand ones in front.
+  for (const y of [-1.05, -.55, .05, .55]) drawHbm(g, 1.25, y);
+  for (const x of [.02, -1]) {
+    solid(g, box(x, x + .98, -.95, .95), .05, .134, { fill: metal(g, '#3f5168', '#60758d', '#44566c'), front: '#2b3848', side: '#344355', edge: '#a8b8c8' });
+  }
+  // Compute chiplets, four on each base die, from back to front.
+  for (const y of [-.7125, -.2375, .2375, .7125]) {
+    for (const x of [.51, -.51]) {
+      // Hybrid bonding joins the dies copper to copper, with no bumps: only a thin bond layer.
+      solid(g, box(x - .38, x + .38, y - .23, y + .23), .134, .136, look('#d7b98a', '#8c7556', '#a08664', '#f3dcb3'), .002);
+      g.save();
+      g.translate(...project([x, y, chipletZ]));
+      g.scale(chipletScale, chipletScale);
+      drawChiplet(g);
+      g.restore();
     }
   }
-}
-
-function drawMemoryBanks(g) {
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 2; j++) {
-      const x = .27 + j * .42, y = -.74 + i * .49;
-      plate(g, rect(x, y, .385, .44), .014, i % 2 ? '#536f80' : '#52667b', '#9eb3bc', .009);
-      for (let k = 0; k < 18; k++) {
-        const columnX = x + .014 + k * .020;
-        line(g, [[columnX, y + .020, .016], [columnX, y + .42, .016]], k % 4 === 0 ? '#b2b2a1' : '#869ba1', .006);
-      }
-      for (const dy of [.11, .22, .33]) line(g, [[x, y + dy, .018], [x + .38, y + dy, .018]], '#354957', .008);
-    }
-  }
-}
-
-function drawDie(g) {
-  solid(g, chamfered(-1.43, -1.04, 2.86, 2.08, .055), 0, -.12,
-    { fill: metal(g, '#324459', '#576b7e', '#344e62'), front: '#263143', side: '#45536a', edge: '#b4bfc8' });
-  drawStandardCells(g);
-  drawAnalogBlocks(g);
-  drawMemoryBanks(g);
-  for (let k = 0; k < 7; k++) {
-    const x = .098 + k * .017, z = .018;
-    line(g, [[x, -.80, z], [x, .69, z], [x + .075, .765, z], [1.12, .765, z]], k % 2 ? '#9fa790' : '#ccae8b', .0065);
-  }
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 21; i++) {
-      plate(g, rect(padX(i) - .032, sign * .92 - .039, .064, .078), .022, '#dec394', '#736e63', .006);
-    }
-    for (let i = 0; i < 13; i++) {
-      plate(g, rect(sign * 1.30 - .037, padY(i) - .029, .074, .058), .022, '#c7b293', '#736e63', .005);
-    }
-  }
-  // This window is exactly the floor area of the inverter scene.
-  plate(g, chamfered(cellX - 1.23 * cellScale, cellY - 1.10 * cellScale, 2.46 * cellScale, 2.20 * cellScale, .005),
-    cellZ, '#476577', '#d6b47f', .007);
-}
-
-// ---------------------------------------------------------------------------------------------
-// Printed circuit board with the opened chip package
-
-const chipX = -.21, chipY = -.04, chipZ = .232, chipScale = .30;
-const leadsAcross = 12, leadsDown = 10;
-const leadX = i => chipX + (i - 5.5) * .082, leadY = i => chipY + (i - 4.5) * .082;
-
-function trace(g, route) {
-  const lifted = route.map(([x, y]) => [x, y, .007]);
-  line(g, lifted, '#234c4f', .020);
-  line(g, lifted, '#589188', .013);
-}
-
-// Traces fan out from the solder feet and end at plated vias.
-function drawFanOut(g) {
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < leadsAcross; i++) {
-      const x = leadX(i), start = chipY + sign * .595, offset = (i - 5.5) * .032;
-      const y1 = start + sign * (.045 + .017 * Math.abs(i - 5.5)), y2 = y1 + sign * Math.abs(offset);
-      const end = [x + offset, chipY + sign * (.84 + .045 * (i % 3))];
-      trace(g, [[x, start], [x, y1], [end[0], y2], end]);
-      hole(g, ...end, .025, .009, '#20363d');
-    }
-    for (let i = 0; i < leadsDown; i++) {
-      const y = leadY(i), start = chipX + sign * .72, offset = (i - 4.5) * .044;
-      const x1 = start + sign * (.06 + .019 * Math.abs(i - 4.5)), x2 = x1 + sign * Math.abs(offset);
-      const end = [chipX + sign * (1.17 + .065 * (i % 3)), y + offset];
-      trace(g, [[start, y], [x1, y], [x2, end[1]], end]);
-      hole(g, ...end, .025, .009, '#18333a');
-    }
-  }
-}
-
-// Edge connector, mounting holes and surface-mount parts.
-function drawBoardParts(g) {
-  for (let i = 0; i < 13; i++) {
-    const y = -.72 + i * .112, end = [1.28 + i % 3 * .045, y + .095];
-    plate(g, chamfered(1.52, y, .31, .070, .016), .011, '#d6b177', '#a0835e', .008);
-    trace(g, [[1.52, y + .035], [end[0] + .06, y + .035], end]);
-    hole(g, ...end, .019, .009, '#18333a');
-  }
-  for (const [x, y] of [[-1.60, -.89], [-1.60, .89], [1.49, -.91], [1.49, .91]]) hole(g, x, y, .105, .008);
-  const parts = [
-    [-.92, -.80], [-1.12, -.80], [-1.32, -.80], [-1.18, .67], [-1.39, .67],
-    [.81, -.83], [1.04, -.83], [.76, .66], [1, .66], [1.24, .66],
-  ];
-  for (const [x, y] of parts) {
-    for (const k of [-1, 1]) plate(g, rect(x - .052, y + k * .108 - .036, .104, .072), .012, '#d4ba92');
-    solid(g, chamfered(x - .049, y - .116, .098, .232, .014), .073, .014,
-      { fill: '#a69379', front: '#726454', side: '#817463', edge: '#bfae95' });
-    for (const k of [-1, 1]) {
-      solid(g, rect(x - .052, y + k * .088 - .03, .104, .06), .077, .013,
-        { fill: '#cad0c8', front: '#888f8d', side: '#9baba7', edge: '#c4c9c0' });
-    }
-  }
-}
-
-// Each gull-wing lead meets its own land on the board.
-function drawLeads(g) {
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < leadsAcross; i++) {
-      const x = leadX(i), y = distance => chipY + sign * distance;
-      plate(g, rect(x - .025, y(.587) - .06, .05, .12), .012, '#d5bda0');
-      line(g, [[x, y(.46), .145], [x, y(.505), .145], [x, y(.555), .030], [x, y(.624), .030]], '#b7bec2', .033);
-    }
-    for (let i = 0; i < leadsDown; i++) {
-      const y = leadY(i), x = distance => chipX + sign * distance;
-      plate(g, rect(x(.714) - .055, y - .025, .11, .05), .012, '#d5bda0');
-      line(g, [[x(.605), y, .146], [x(.643), y, .146], [x(.693), y, .030], [x(.753), y, .030]], '#bdc5c5', .033);
-    }
-  }
-}
-
-// Gold wires from the pads of the die to the package.
-function drawBondWires(g) {
-  const padZ = chipZ + .022 * chipScale;
-  const wire = (a, b) => {
-    g.beginPath();
-    g.moveTo(...project(a));
-    g.quadraticCurveTo(...project([mix(a[0], b[0], .52), mix(a[1], b[1], .52), .31]), ...project(b));
-    g.strokeStyle = '#e1b987';
-    g.lineWidth = .006;
-    g.stroke();
-  };
-  for (const sign of [-1, 1]) {
-    [0, 2, 4, 6, 8, 9, 11, 12, 14, 16, 18, 20].forEach((pad, i) => wire(
-      [chipX + padX(pad) * chipScale, chipY + sign * .92 * chipScale, padZ],
-      [chipX + (i - 5.5) * .078, chipY + sign * .391, .181]));
-    [0, 2, 3, 5, 6, 7, 9, 10, 12].forEach((pad, i) => wire(
-      [chipX + sign * 1.30 * chipScale, chipY + padY(pad) * chipScale, padZ],
-      [chipX + sign * .525, chipY + (i - 4) * .073, .181]));
-  }
-}
-
-function drawBoard(g) {
-  solid(g, chamfered(-1.87, -1.16, 3.74, 2.32, .15), 0, -.105,
-    { fill: metal(g, '#164b51', '#286865', '#214e55'), front: '#283b44', side: '#23454a', edge: '#6e9d94' });
-  // Inner copper layers at the board edge.
-  for (const z of [-.026, -.065]) line(g, [[-1.72, 1.16, z], [1.72, 1.16, z]], '#ac9471', .009);
-  stroke(g, lift(chamfered(-1.81, -1.10, 3.62, 2.20, .13), .002), '#76988a', .009);
-  drawFanOut(g);
-  drawBoardParts(g);
-  drawLeads(g);
-  solid(g, chamfered(chipX - .63, chipY - .49, 1.26, .98, .09), .17, .064,
-    { fill: metal(g, '#29303b', '#47505a', '#293440'), front: '#202c37', side: '#26313c', edge: '#62717a' });
-  plate(g, chamfered(chipX - .546, chipY - .412, 1.092, .824, .04), .174, '#746f67', '#a59c8d', .008);
-  drawBondWires(g);
+  for (const y of [-1.05, -.55, .05, .55]) drawHbm(g, -1.87, y);
 }
 
 // ---------------------------------------------------------------------------------------------
 // The scenes, from smallest to largest:
 //   at, scale  position and size inside the next larger scene
 //   view       width that the camera shows
-//   box        drawn area to cache as an image: left, top, right, bottom
+//   bounds     the scene's extent in 3-D, which sets the area cached as an image
 //   notes      [point, text, x, y], with the text position as a fraction of the canvas
 
 export const scenes = [
   {
-    label: 'Silicon atom · electron density',
-    draw: drawAtom, at: [0, .535, -.10], scale: .060, view: 3.32,
+    label: 'Silicon atom, electron density',
+    draw: drawAtom, at: atomSite, scale: .06, view: 3.32,
     notes: [],
   },
   {
-    label: 'Device · n-channel MOSFET',
-    draw: g => drawTransistor(g, 'n'), at: [0, nmosY, .02], scale: deviceScale, view: 3.30,
-    box: [-1.54, -.95, 1.54, 1.07],
+    label: 'Gate-all-around nanosheet transistor, backside power',
+    draw: g => drawTransistor(g, 'n'), at: [0, .45, 0], scale: cellDevice, view: 3.3,
+    bounds: [[-.9, -.5, -.5], [.9, .5, .85]],
     notes: [
-      [[-.8, .035, .117], 'Source', .16, .73],
-      [[0, -.30, .295], 'Gate', .50, .10],
-      [[.8, .035, .117], 'Drain', .85, .63],
+      [[-.52, -.1, .48], 'Source', .14, .34],
+      [[0, -.4, .8], 'Gate', .42, .1],
+      [[.52, .1, .8], 'Drain', .82, .2],
+      [[-.03, sheetWidth, .24], 'Nanosheets', .6, .78],
+      [[-.5, .27, -.2], 'Backside contact', .14, .82],
     ],
   },
   {
-    label: 'CMOS · complementary inverter',
-    draw: drawInverter, at: [cellX, cellY, cellZ], scale: cellScale, view: 3.42,
-    box: [-1.68, -1.04, 1.68, 1.13],
+    label: 'Standard cell, backside power delivery',
+    draw: drawCell, at: [cellX, cellY, cellZ], scale: cellScale, view: 3.3,
+    bounds: [[-1.65, -1.05, -.25], [1.45, 1.05, .35]],
     notes: [
-      [[-1.04, -.93, .082], 'VDD', .17, .25],
-      [[-1.09, 0, .16], 'IN', .12, .55],
-      [[1.09, 0, .09], 'OUT', .88, .40],
-      [[.74, .93, .082], 'VSS', .78, .80],
+      [[-1.2, .72, .8 * u], 'Front-side signal wires', .16, .18],
+      [[-1.55, .45, -.4 * u], 'Backside power rail', .1, .78],
+      [[.25, .45, -.2 * u], 'Nano-TSV', .62, .9],
     ],
   },
   {
-    label: 'Chip · integrated circuit die',
-    draw: drawDie, at: [chipX, chipY, chipZ], scale: chipScale, view: 3.75,
-    box: [-1.9, -1.11, 1.9, 1.16],
+    label: 'Compute chiplet',
+    draw: drawChiplet, at: [chipletX, chipletY, chipletZ], scale: chipletScale, view: 3.95,
+    bounds: [[-1.95, -1.2, -.14], [1.95, 1.2, .02]],
     notes: [
-      [[cellX, cellY, .036], 'Standard cells', .20, .80],
-      [[.88, -.36, .022], 'Memory banks', .83, .25],
+      [[-1.4, -.85, .006], 'Compute units', .2, .2],
+      [[-.4, -.02, .006], 'SRAM cache', .44, .8],
+      [[1.2, 0, .006], 'Die-to-die interface', .84, .22],
     ],
   },
   {
-    label: 'Printed circuit board · mounted chip',
-    draw: drawBoard, at: [0, 0, 0], scale: 1, view: 4.78,
-    box: [-2.4, -1.31, 2.46, 1.37],
+    label: 'Chiplet package, 3D hybrid bonding with HBM',
+    draw: drawPackage, at: [0, 0, 0], scale: 1, view: 5,
+    bounds: [[-2.35, -1.5, -.16], [2.35, 1.5, .3]],
     notes: [
-      [[chipX, chipY, chipZ], 'IC package', .33, .24],
-      [[1.63, -.28, .012], 'Edge contacts', .84, .77],
+      [[-.51, -.2375, chipletZ], 'Compute chiplets on base dies', .3, .14],
+      [[1.56, .75, .27], 'HBM stack', .86, .82],
+      [[1.9, -1.1, .05], 'Silicon interposer', .88, .14],
+      [[-2.1, 1.3, 0], 'Package substrate', .12, .86],
     ],
   },
 ];
+
+// The drawn area of a scene, from the corners of its bounds.
+for (const scene of scenes) {
+  if (!scene.bounds) continue;
+  const [[x0, y0, z0], [x1, y1, z1]] = scene.bounds, corners = [];
+  for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) corners.push(project([x, y, z]));
+  const xs = corners.map(p => p[0]), ys = corners.map(p => p[1]);
+  scene.box = [Math.min(...xs) - .03, Math.min(...ys) - .03, Math.max(...xs) + .03, Math.max(...ys) + .03];
+}

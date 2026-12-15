@@ -32,8 +32,8 @@ Scripts in `src/scripts/`:
 | Every page | `navigation.js` |
 | Home | `film-player.js` |
 | About | `tabs.js`, `feedback-loop.js` |
-| Technology | `architecture-zoom.js` (camera), `architecture-scenes.js` (drawings), `instruments.js` |
-| Careers | `cv-form.js`, `opc-plate.js`, `opc-model.js` (outline data) |
+| Technology | `architecture-zoom.js` (camera), `architecture-scenes.js` (atom to chiplet package), `instruments.js` (four capability figures) |
+| Careers | `cv-form.js`, `ilt-plate.js` (drawing), `ilt-model.js` (inverse lithography), `ilt-worker.js` |
 | Contact | `contact-art.js` |
 
 All canvas animations use `animate()` from `src/lib/canvas.js`. It handles resizing, stops

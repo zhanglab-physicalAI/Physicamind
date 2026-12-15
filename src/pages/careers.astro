@@ -18,15 +18,15 @@ const action = siteConfig.careersFormAction || undefined;
         <p>We value intellectual curiosity, original thinking, scientific rigor, and the ambition to challenge what is considered possible.</p>
         <button class="button" type="button" data-open="cv-dialog">Join Us <Icon name="arrow-up-right" /></button>
       </div>
-      <figure class="opc-plate" aria-label="An optical proximity correction simulation. Small changes to mask corners and line ends bring the predicted resist print closer to the fixed target outline.">
-        <figcaption>Optical proximity correction</figcaption>
-        <div class="opc-row"><b>Photomask</b><small class="opc-phase">Original mask</small></div>
+      <figure class="opc-plate" aria-label="An inverse lithography simulation. Gradient descent reshapes the mask into curved shapes until the predicted resist print matches the fixed target outline, also slightly out of focus.">
+        <figcaption>Inverse lithography, curvilinear mask</figcaption>
+        <div class="opc-row"><b>Photomask</b><small class="opc-phase">Target as mask</small></div>
         <canvas aria-hidden="true"></canvas>
         <div class="opc-row"><b>Simulated print</b><small class="opc-target">Target outline</small></div>
         <canvas aria-hidden="true"></canvas>
-        <div class="opc-controls" role="group" aria-label="Compare mask corrections">
-          <button type="button" data-correction="original">Original</button>
-          <button type="button" data-correction="corrected">Corrected</button>
+        <div class="opc-controls" role="group" aria-label="Compare the starting and optimized mask">
+          <button type="button" data-correction="original">Initial</button>
+          <button type="button" data-correction="corrected">Optimized</button>
         </div>
       </figure>
     </div>
@@ -57,7 +57,7 @@ const action = siteConfig.careersFormAction || undefined;
   </dialog>
 
   <script>
-    import '../scripts/opc-plate.js';
+    import '../scripts/ilt-plate.js';
     import '../scripts/cv-form.js';
   </script>
 </BaseLayout>

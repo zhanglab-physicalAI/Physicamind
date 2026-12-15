@@ -3,8 +3,9 @@
 import { url } from '../lib/url';
 import { reducedMotion } from '../lib/canvas.js';
 
-const duration = 34;      // seconds
-const testingStart = 26;  // the last scene, which phones frame differently (see styles.css)
+// The film ends with the die seated in its package. The video file runs on into a test
+// scene on a circuit board, which the site does not show.
+const duration = 25.9;     // seconds
 const startupLimit = 1400; // ms to wait for the video before using the frames
 
 // Layout of assets/film-sequence-<n>.webp
@@ -24,7 +25,6 @@ let request = 0, lastTick = 0, startupTimer = 0;
 
 function setElapsed(seconds) {
   elapsed = Math.min(duration, seconds);
-  hero.toggleAttribute('data-testing', elapsed >= testingStart);
 }
 
 function finish() {
@@ -68,6 +68,17 @@ function tick(now) {
   else request = requestAnimationFrame(tick);
 }
 
+// Stops the video at the end of the shown part, within one display frame.
+function watchVideo() {
+  if (!playing || useFrames) return;
+  if (video.currentTime >= duration) {
+    video.pause();
+    finish();
+  } else {
+    request = requestAnimationFrame(watchVideo);
+  }
+}
+
 function switchToFrames() {
   if (useFrames) return;
   clearTimeout(startupTimer);
@@ -91,6 +102,7 @@ function sync() {
   } else if (useFrames) {
     request = requestAnimationFrame(tick);
   } else {
+    request = requestAnimationFrame(watchVideo);
     video.play().catch(error => {
       if (playing && error.name !== 'AbortError') switchToFrames();
     });
@@ -102,7 +114,6 @@ function sync() {
 
 video.addEventListener('playing', () => clearTimeout(startupTimer));
 video.addEventListener('timeupdate', () => { if (!useFrames) setElapsed(video.currentTime); });
-video.addEventListener('ended', finish);
 video.addEventListener('error', switchToFrames);
 
 new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(hero);

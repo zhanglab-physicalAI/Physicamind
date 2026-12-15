@@ -1,392 +1,468 @@
-// Technology page: one animated figure for each capability in the list beside it.
-import { animate, dot, face, glow, labelFont, mix, path, reducedMotion, smooth, stroke, TAU } from '../lib/canvas.js';
+// Technology page: one animated figure for each capability in the list beside it. Each shows a
+// current AI-for-science method in a simplified form.
+import { animate, clamp, dot, glow, labelFont, mix, random, reducedMotion, smooth, stroke, TAU } from '../lib/canvas.js';
 
-const { sin, cos, sqrt, round, PI } = Math;
+const { sin, cos, exp, sqrt, hypot, round, min, max, PI } = Math;
 
-function drawDarkBackdrop(ctx, w, h) {
+// ---------------------------------------------------------------------------------------------
+// Shared drawing
+
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const tint = (c, toward, t) => c.map((v, i) => round(mix(v, toward[i], t)));
+const white = [255, 255, 255], black = [0, 0, 0];
+
+function backdrop(ctx, w, h) {
   ctx.fillStyle = '#0a1224';
   ctx.fillRect(0, 0, w, h);
-  glow(ctx, w * .47, h * .46, w * .61, h * .56, 'rgba(35,70,111,.54)', 'rgba(35,70,111,0)');
+  glow(ctx, w * .48, h * .46, w * .62, h * .58, 'rgba(35,70,111,.5)', 'rgba(35,70,111,0)');
 }
 
-// ---------------------------------------------------------------------------------------------
-// Scientific reasoning: gradient descent on U = (x² − 1)² + (y − c(x))².
-// Every contour and descent path uses this potential.
-
-const valley = x => .33 * sin(1.8 * x) + .12 * x;
-const energy = ([x, y]) => (x * x - 1) ** 2 + (y - valley(x)) ** 2;
-
-function equipotential(level) {
-  const root = sqrt(level), outer = sqrt(1 + root), inner = sqrt(Math.max(0, 1 - root));
-  const intervals = level < 1 ? [[-outer, -inner], [inner, outer]] : [[-outer, outer]];
-  return intervals.map(([left, right]) => {
-    const upper = [], lower = [];
-    for (let i = 0; i <= 130; i++) {
-      const x = mix(left, right, (1 - cos(i * PI / 130)) / 2);
-      const dy = sqrt(Math.max(0, level - (x * x - 1) ** 2));
-      upper.push([x, valley(x) + dy]);
-      lower.push([x, valley(x) - dy]);
-    }
-    return upper.concat(lower.reverse());
-  });
+function label(ctx, text, x, y, { color = '#b9cadb', align = 'left', size = 10 } = {}) {
+  ctx.font = labelFont(size);
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
 }
 
-function descent(x, y) {
-  const points = [[x, y]], distance = [0];
-  for (let i = 0; i < 210; i++) {
-    const offset = y - valley(x), slope = .594 * cos(1.8 * x) + .12;
-    const dx = -.014 * (4 * x * (x * x - 1) - 2 * offset * slope), dy = -.014 * 2 * offset;
-    x += dx;
-    y += dy;
-    points.push([x, y]);
-    distance.push(distance.at(-1) + Math.hypot(dx, dy));
-  }
-  return { points, distance };
-}
-
-const energyBands = Array.from({ length: 51 }, (_, i) => equipotential(((51 - i) * .053) ** 2));
-const descents = [descent(-.22, -1.62), descent(.37, 1.66)];
-let terrain;
-
-function drawTerrain(ctx, w, h, project) {
-  ctx.fillStyle = '#172842';
-  ctx.fillRect(0, 0, w, h);
-  energyBands.forEach((curves, i) => {
-    const t = i / (energyBands.length - 1), major = i % 5 === 0;
-    const fill = ctx.createLinearGradient(w * .15, h * .7, w * .85, h * .2);
-    fill.addColorStop(0, `rgb(${round(21 - 14 * t)},${round(47 - 25 * t)},${round(74 - 36 * t)})`);
-    fill.addColorStop(1, `rgb(${round(32 - 18 * t)},${round(61 - 35 * t)},${round(95 - 45 * t)})`);
-    const edge = major ? 'rgba(155,212,244,.61)' : 'rgba(118,182,226,.34)';
-    for (const curve of curves) face(ctx, curve.map(project), fill, edge, major ? 1.15 : .64);
-  });
-  const fade = ctx.createLinearGradient(0, h * .65, 0, h);
-  fade.addColorStop(0, 'rgba(7,15,28,0)');
-  fade.addColorStop(1, 'rgba(7,15,28,.96)');
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, w, h);
-}
-
-function ring(ctx, x, y, radius, ink, lineWidth) {
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = lineWidth;
+// A shaded ball, lit from the upper left.
+function sphere(ctx, x, y, r, color, alpha = 1) {
+  const g = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+  g.addColorStop(0, rgb(tint(color, white, .55), alpha));
+  g.addColorStop(.55, rgb(color, alpha));
+  g.addColorStop(1, rgb(tint(color, black, .55), alpha));
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(x, y, radius, 0, TAU);
-  ctx.stroke();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
 }
 
-function landscape(ctx, w, h, time) {
-  const scale = Math.min(w / 3.85, h / 3.84);
-  const project = ([x, y]) => [w * .5 + scale * (x - .15 * y), h * .47 - scale * (.78 * y + .12 * x)];
+function arrow(ctx, [x0, y0], [x1, y1], color, width) {
+  const length = hypot(x1 - x0, y1 - y0);
+  if (length < 1) return;
+  const angle = Math.atan2(y1 - y0, x1 - x0), head = min(7, length * .45);
+  stroke(ctx, [[x0, y0], [x1, y1]], color, width);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - head * cos(angle - .45), y1 - head * sin(angle - .45));
+  ctx.lineTo(x1 - head * cos(angle + .45), y1 - head * sin(angle + .45));
+  ctx.closePath();
+  ctx.fill();
+}
 
-  // The contours do not move, so draw them once for each canvas size.
-  const { width, height } = ctx.canvas;
-  if (terrain?.width !== width || terrain.height !== height) {
-    terrain = Object.assign(document.createElement('canvas'), { width, height });
-    const map = terrain.getContext('2d');
-    map.scale(width / w, height / h);
-    drawTerrain(map, w, h, project);
-  }
-  ctx.drawImage(terrain, 0, 0, w, h);
-  for (const x of [-1, 1]) ring(ctx, ...project([x, valley(x)]), scale * .056, '#9ebddd', .9);
-
-  descents.forEach(({ points, distance }, i) => {
-    const phase = (time / 6.5 + i * .10 + .08) % 1;
-    const progress = Math.min(1, phase / .82);
-    const travel = distance.at(-1) * (1 - (1 - progress) ** 1.35);
-    let next = 1;
-    while (next < distance.length - 1 && distance[next] < travel) next++;
-    const fraction = (travel - distance[next - 1]) / (distance[next] - distance[next - 1]);
-    const tip = points[next].map((v, k) => mix(points[next - 1][k], v, fraction));
-    const trail = [...points.slice(0, next), tip].map(project);
-    // The highlighted contour is the energy at the moving point.
-    const contours = equipotential(energy(tip));
-    const contour = contours.length === 1 ? contours[0] : contours[tip[0] < 0 ? 0 : 1];
-
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, phase / .055, (1 - phase) / .09);
-    path(ctx, contour.map(project), true);
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = 'rgba(226,181,117,.73)';
-    ctx.stroke();
-    stroke(ctx, trail, 'rgba(236,184,105,.2)', 4);
-    stroke(ctx, trail, '#efc38a', 1.6);
-    dot(ctx, ...trail[0], 2.7, '#122641');
-    ring(ctx, ...trail[0], 3.4, '#e3ba84', 1);
-    glow(ctx, ...trail.at(-1), 12, 12, 'rgba(255,210,135,.38)', 'rgba(255,210,135,0)');
-    dot(ctx, ...trail.at(-1), 2.8, '#ffe0a6');
-    ctx.restore();
-  });
+// A view of a 3-D structure that turns about its vertical axis. Returns screen x, y and depth.
+function turningView(w, h, scale, turn, tilt = .34) {
+  const ca = cos(turn), sa = sin(turn), cb = cos(tilt), sb = sin(tilt);
+  return ([x, y, z]) => {
+    const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+    return [w / 2 + scale * x1, h * .47 - scale * (y * cb - z1 * sb), y * sb + z1 * cb];
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
-// Physics-native AI: exact normal modes of an ideal square membrane with fixed edges.
-// Each angular frequency is proportional to sqrt(m² + n²).
+// Scientific reasoning: a reasoning model expands candidate steps from an observation, prunes
+// the ones that fail a check, and keeps one verified path to a hypothesis.
 
-const membraneModes = [[1, 1, .52, 0], [2, 1, .37, .8], [1, 2, .34, -.4]]; // m, n, amplitude, phase
-const cellCount = 27;
-const membraneGrid = Array.from({ length: cellCount + 1 }, (_, i) =>
-  Array.from({ length: cellCount + 1 }, (_, j) => {
-    const u = i / cellCount, v = j / cellCount;
-    return {
-      x: mix(-1.39, 1.39, u),
-      y: mix(-1.39, 1.39, v),
-      modes: membraneModes.map(([m, n]) => sin(m * PI * u) * sin(n * PI * v)),
-    };
-  }));
+const tree = buildTree();
+const treeCycle = 10;
 
-function membrane(ctx, w, h, time) {
-  const s = Math.min(w / 4.6, h / 4.24);
-  const angle = .61 + .16 * sin(time * .4), ca = cos(angle), sa = sin(angle);
-  const project = (x, y, z) => {
-    const d = x * sa + y * ca;
-    return [w / 2 + (x * ca - y * sa) * s, h * .46 + (d * .48 - z * .87) * s, d * .87 + z * .48];
-  };
-
-  ctx.fillStyle = '#0a1227';
-  ctx.fillRect(0, 0, w, h);
-  glow(ctx, w * .46, h * .46, w * .55, h * .64, 'rgba(26,49,103,.56)', 'rgba(26,49,103,0)');
-  for (let i = -4; i <= 4; i++) {
-    const n = i * .36;
-    stroke(ctx, [project(n, -1.44, -1.16), project(n, 1.44, -1.16)], 'rgba(112,148,216,.13)', .75);
-    stroke(ctx, [project(-1.44, n, -1.16), project(1.44, n, -1.16)], 'rgba(112,148,216,.13)', .75);
-  }
-
-  const amplitudes = membraneModes.map(([m, n, amplitude, phase]) =>
-    amplitude * cos(1.07 * Math.hypot(m, n) * time + phase));
-  const surface = membraneGrid.map(row => row.map(({ x, y, modes }) => {
-    const z = modes.reduce((total, shape, i) => total + shape * amplitudes[i], 0);
-    return { point: project(x, y, z), z };
-  }));
-  const cells = [];
-  for (let i = 0; i < cellCount; i++) {
-    for (let j = 0; j < cellCount; j++) {
-      const corners = [surface[i][j], surface[i + 1][j], surface[i + 1][j + 1], surface[i][j + 1]];
-      const points = corners.map(corner => corner.point);
-      cells.push({ points, depth: (points[0][2] + points[2][2]) / 2, z: (corners[0].z + corners[2].z) / 2, i, j });
+function buildTree() {
+  const next = random(311), depthCount = 4;
+  const nodes = [{ depth: 0, parent: -1, onPath: true, pruned: false }];
+  let frontier = [0];
+  for (let depth = 1; depth <= depthCount; depth++) {
+    const level = [];
+    for (const parent of frontier) {
+      const count = depth === 1 ? 3 : depth === 4 ? 2 : 3 - (next() < .3);
+      for (let k = 0; k < count; k++) {
+        level.push(nodes.length);
+        nodes.push({ depth, parent, onPath: false, pruned: false });
+      }
     }
+    // One child of the path continues the path; about half of the others fail their check.
+    const pathChildren = level.filter(id => nodes[nodes[id].parent].onPath);
+    nodes[pathChildren[Math.floor(next() * pathChildren.length)]].onPath = true;
+    for (const id of level) if (!nodes[id].onPath && (depth === depthCount || next() < .42)) nodes[id].pruned = true;
+    frontier = level.filter(id => !nodes[id].pruned);
   }
-  cells.sort((a, b) => a.depth - b.depth);
-  for (const { points, z, i, j } of cells) {
-    const light = Math.min(1, Math.max(0, .44 + z * .58));
-    face(ctx, points, `rgb(${round(14 + light * 14)},${round(34 + light * 52)},${round(69 + light * 95)})`);
-    const edge = `rgba(${round(68 + light * 140)},${round(136 + light * 82)},255,${.39 + light * .56})`;
-    stroke(ctx, [points[0], points[1]], edge, j % 4 === 0 ? 1.13 : .69);
-    stroke(ctx, [points[0], points[3]], edge, i % 4 === 0 ? 1.13 : .69);
+  // Spread each depth's nodes evenly from top to bottom, in order of their parents.
+  for (let depth = 0; depth <= depthCount; depth++) {
+    const level = nodes.map((n, id) => ({ n, id })).filter(({ n }) => n.depth === depth);
+    level.forEach(({ n }, i) => {
+      n.x = mix(.1, .9, depth / depthCount);
+      n.y = level.length === 1 ? .46 : mix(.1, .82, i / (level.length - 1));
+    });
   }
+  nodes.forEach((n, id) => { n.appear = .4 + id * 4.2 / nodes.length; });
+  return nodes;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Generative engineering: a chip cold plate whose channel width varies. The overall span and
-// the number of channels stay fixed, and the headers stay open to every channel.
-
-const laneCount = 8, halfSpan = .69;
-
-function coldPlateLanes(time) {
-  const gap = .112 + .027 * sin(time * .72);
-  const fin = (2 * halfSpan - laneCount * gap) / (laneCount - 1);
-  return Array.from({ length: laneCount }, (_, i) => {
-    const edge = -halfSpan + i * (gap + fin);
-    return { center: edge + gap / 2, edge, gap, fin };
-  });
+function curve(a, b, w, h, upTo = 1) {
+  const points = [];
+  for (let i = 0; i <= 16 * upTo; i++) {
+    const t = i / 16, u = 1 - t;
+    const x = u * u * u * a.x + 3 * u * t * (a.x + b.x) / 2 + t * t * t * b.x;
+    const y = (u * u * u + 3 * u * u * t) * a.y + (3 * u * t * t + t * t * t) * b.y;
+    points.push([x * w, y * h]);
+  }
+  return points;
 }
 
-// The flow fans out smoothly inside the headers and enters each lane horizontally.
-const flowY = (x, lane) => lane * (.105 + .895 * smooth((1.46 - Math.abs(x)) / .45));
-
-function plateOutline(x, y, port, chamfer) {
-  const a = chamfer, end = 1.89;
-  return [
-    [-x + a, -y], [x - a, -y], [x, -y + a], [x, -port], [end, -port], [end, port],
-    [x, port], [x, y - a], [x - a, y], [-x + a, y], [-x, y - a], [-x, port],
-    [-end, port], [-end, -port], [-x, -port], [-x, -y + a],
-  ];
-}
-const plateFrame = plateOutline(1.57, .86, .16, .085);
-const plateOpening = plateOutline(1.46, halfSpan, .103, .025);
-
-function coldPlate(ctx, w, h, time) {
-  const s = Math.min(w / 4.84, h / 3.14);
-  const p = (x, y, z = 0) => [w * .5 + (x + .41 * y) * s, h * .455 + (.75 * y - .225 * x - .65 * z) * s];
-  const polygon = (outline, z) => outline.map(([x, y]) => p(x, y, z));
-  const brushed = (...colors) => {
-    const gradient = ctx.createLinearGradient(w * .17, h * .64, w * .82, h * .30);
-    colors.forEach((color, i) => gradient.addColorStop([0, .49, 1][i], color));
-    return gradient;
-  };
-  const prism = (outline, top, bottom, surface, side, edge) => {
-    const roof = polygon(outline, top), base = polygon(outline, bottom);
-    for (let i = 0; i < roof.length; i++) {
-      const j = (i + 1) % roof.length;
-      if (roof[j][0] < roof[i][0]) face(ctx, [roof[i], roof[j], base[j], base[i]], side);
-    }
-    face(ctx, roof, surface, edge, .8);
-  };
-  const side = brushed('#4c403c', '#886953', '#514740');
-  const ribs = brushed('#bb9272', '#e2b589', '#aa8468');
-
-  drawDarkBackdrop(ctx, w, h);
-  glow(ctx, w * .51, h * .53, 1.95 * s, .50 * s, 'rgba(5,10,15,.65)', 'rgba(5,10,15,0)');
-  prism(plateFrame, .10, -.20, brushed('#8c6554', '#c49a73', '#907461'), side, '#d7b99b');
-
-  // Clip to the opening in the top face, so the back wall of the cutaway shows.
+function reasoning(ctx, w, h, time) {
+  const age = time % treeCycle;
+  const fade = 1 - smooth((age - 9.2) / .6);
+  const verified = smooth((age - 5.3) / 1.2); // progress of the verified path, root to leaf
+  const r = max(3, min(w, h) * .01);
+  backdrop(ctx, w, h);
   ctx.save();
-  path(ctx, polygon(plateOpening, .10), true);
-  ctx.clip();
-  ctx.fillStyle = '#554e4a';
-  ctx.fillRect(0, 0, w, h);
-  face(ctx, polygon(plateOpening, 0), brushed('#164c6a', '#28657f', '#15394f'), '#4a7683');
-  const lanes = coldPlateLanes(time);
-  lanes.forEach(({ center }, i) => {
-    const at = x => p(x, flowY(x, center), .045);
-    const line = Array.from({ length: 81 }, (_, k) => at(mix(-1.89, 1.89, k / 80)));
-    stroke(ctx, line, 'rgba(125,218,247,.43)', Math.max(.65, s * .007));
-    // Short traces show the flow direction. They do not show computed velocities.
-    for (let k = 0; k < 3; k++) {
-      const offset = (time * .14 + i * .137 + k / 3) % 1;
-      const end = mix(-1.88, 1.88, offset), start = Math.max(-1.88, end - .12);
-      const trace = Array.from({ length: 7 }, (_, j) => at(mix(start, end, j / 6)));
-      stroke(ctx, trace, 'rgba(136,234,255,.29)', Math.max(2, s * .037));
-      stroke(ctx, trace, '#b5f1ff', Math.max(.95, s * .012));
-      dot(ctx, ...trace.at(-1), Math.max(1, s * .015), '#ddfaff');
+  ctx.globalAlpha = fade;
+  for (const n of tree.slice(1)) {
+    const parent = tree[n.parent], grow = clamp((age - n.appear + .35) / .35);
+    if (grow <= 0) continue;
+    const failed = n.pruned && age > n.appear + .5;
+    stroke(ctx, curve(parent, n, w, h, grow), failed ? 'rgba(98,118,148,.35)' : 'rgba(126,176,232,.55)', 1.1);
+    if (n.onPath) {
+      const lit = clamp((verified * 4 - (n.depth - 1)));
+      if (lit > 0) {
+        stroke(ctx, curve(parent, n, w, h, lit), 'rgba(240,195,138,.25)', 5);
+        stroke(ctx, curve(parent, n, w, h, lit), '#f0c38a', 1.8);
+      }
     }
-  });
-  // The copper fins hide the fluid near the front of each groove.
-  for (const { edge, gap, fin } of lanes.slice(0, -1)) {
-    const low = edge + gap, high = low + fin, r = Math.min(.032, fin / 2), end = 1.01;
-    prism([
-      [-end + r, low], [end - r, low], [end, low + r], [end, high - r],
-      [end - r, high], [-end + r, high], [-end, high - r], [-end, low + r],
-    ], .088, 0, ribs, side, '#c8a688');
-    stroke(ctx, [p(-end + .055, low + .014, .089), p(end - .055, low + .014, .089)], 'rgba(244,219,182,.47)', .65);
   }
+  for (const n of tree) {
+    if (age < n.appear) continue;
+    const x = n.x * w, y = n.y * h, failed = n.pruned && age > n.appear + .5;
+    const lit = n.onPath && clamp(verified * 4 - n.depth + .9) > 0;
+    if (lit) glow(ctx, x, y, r * 4, r * 4, 'rgba(255,210,135,.35)', 'rgba(255,210,135,0)');
+    dot(ctx, x, y, n.depth === 0 ? r * 1.4 : r, failed ? '#3d4d66' : lit ? '#ffe0a6' : '#8fbaf0');
+    if (failed) {
+      const k = r * 1.1;
+      stroke(ctx, [[x - k, y - k], [x + k, y + k]], '#e08a7a', 1.2);
+      stroke(ctx, [[x - k, y + k], [x + k, y - k]], '#e08a7a', 1.2);
+    }
+  }
+  const root = tree[0], leaf = tree.find(n => n.onPath && n.depth === 4);
+  label(ctx, 'Observation', root.x * w, root.y * h + r * 4.5, { align: 'center' });
+  if (verified >= 1) label(ctx, 'Hypothesis', leaf.x * w, leaf.y * h - r * 4.5, { color: '#f0d3a8', align: 'center' });
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Physics-native AI: an equivariant graph network passes messages along the bonds of a distorted
+// silicon cluster and predicts a force on every atom. The forces turn with the structure.
+
+const cluster = buildCluster();
+
+function buildCluster() {
+  const basis = [[0, 0, 0], [0, .5, .5], [.5, 0, .5], [.5, .5, 0], [.25, .25, .25], [.25, .75, .75], [.75, .25, .75], [.75, .75, .25]];
+  const center = [.25, .25, .25], bond = sqrt(3) / 4, next = random(907);
+  const atoms = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+    for (const b of basis) {
+      const ideal = [i + b[0] - center[0], j + b[1] - center[1], k + b[2] - center[2]];
+      const distance = hypot(...ideal);
+      if (distance > .75) continue;
+      // Shell 0 is the centre atom, 1 its four neighbours, 2 the twelve atoms beyond them.
+      const shell = distance < .1 ? 0 : distance < .5 ? 1 : 2;
+      atoms.push({ ideal, shell, at: ideal.map(v => v + (next() - .5) * .09), force: [0, 0, 0] });
+    }
+  }
+  const bonds = [];
+  atoms.forEach((a, i) => atoms.slice(0, i).forEach(b => {
+    if (Math.abs(hypot(...a.ideal.map((v, k) => v - b.ideal[k])) - bond) < .01) bonds.push([a, b]);
+  }));
+  // Forces from springs that pull each bond back to its ideal length.
+  for (const [a, b] of bonds) {
+    const d = b.at.map((v, k) => v - a.at[k]), length = hypot(...d), pull = length - bond;
+    for (let k = 0; k < 3; k++) {
+      a.force[k] += pull * d[k] / length;
+      b.force[k] -= pull * d[k] / length;
+    }
+  }
+  const largest = max(...atoms.map(a => hypot(...a.force)));
+  for (const a of atoms) a.force = a.force.map(v => v / largest * .3);
+  return { atoms, bonds };
+}
+
+function forces(ctx, w, h, time) {
+  const project = turningView(w, h, min(w, h) * .62, .5 + time * .3);
+  const messageRound = 2.6, phase = (time % messageRound) / messageRound;
+  const shown = smooth((time - messageRound) / .8); // forces appear after the first round of messages
+  const r = min(w, h) * .028;
+  backdrop(ctx, w, h);
+  const atoms = cluster.atoms.map(a => ({ a, p: project(a.at), tip: project(a.at.map((v, k) => v + a.force[k])) }));
+  const where = new Map(atoms.map(item => [item.a, item.p]));
+  for (const [a, b] of cluster.bonds) stroke(ctx, [where.get(a), where.get(b)], 'rgba(132,170,214,.45)', max(1, r * .18));
+  // Messages travel outward, centre to first shell, then first shell to second.
+  for (const [a, b] of cluster.bonds) {
+    const [from, to] = a.shell < b.shell ? [a, b] : [b, a];
+    const q = clamp((phase - (from.shell === 0 ? 0 : .5)) / .42);
+    if (q <= 0 || q >= 1) continue;
+    const p0 = where.get(from), p1 = where.get(to);
+    const x = mix(p0[0], p1[0], q), y = mix(p0[1], p1[1], q);
+    glow(ctx, x, y, r * .9, r * .9, `rgba(160,225,255,${.6 * sin(PI * q)})`, 'rgba(160,225,255,0)');
+    dot(ctx, x, y, r * .16, '#d9f3ff');
+  }
+  for (const { a, p } of atoms.sort((m, n) => m.p[2] - n.p[2])) {
+    const fog = .55 + .45 * clamp(p[2] + .5);
+    sphere(ctx, p[0], p[1], r * (a.shell === 0 ? 1.1 : 1), tint([104, 148, 214], [10, 18, 36], 1 - fog));
+  }
+  if (shown > 0) {
+    for (const { p, tip } of atoms) {
+      arrow(ctx, p, [mix(p[0], tip[0], shown), mix(p[1], tip[1], shown)], 'rgba(240,195,138,.95)', max(1.6, r * .16));
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Generative engineering: a diffusion model turns random atom positions and types into a
+// periodic crystal, here a 2 by 2 by 2 block of perovskite (ABO3) cells.
+
+const species = { A: { color: [217, 165, 124], size: .16 }, B: { color: [126, 208, 255], size: .12 }, O: { color: [196, 210, 232], size: .085 } };
+const crystal = buildPerovskite();
+const diffusionCycle = 10;
+let noiseCycle = -1, noise = [];
+
+function buildPerovskite() {
+  const atoms = [], half = [0, .5, 1, 1.5, 2];
+  for (const x of half) for (const y of half) for (const z of half) {
+    const halves = [x, y, z].filter(v => v % 1).length;
+    const type = halves === 0 ? 'A' : halves === 3 ? 'B' : halves === 2 ? 'O' : null;
+    if (type) atoms.push({ type, at: [x - 1, y - 1, z - 1] });
+  }
+  return atoms;
+}
+
+// The noise level of the cycle: rest at full noise, denoise, rest on the crystal, add noise again.
+function noiseLevel(age) {
+  if (age < .8) return 1;
+  if (age < 6) return 1 - smooth((age - .8) / 5.2);
+  if (age < 8.6) return 0;
+  return smooth((age - 8.6) / 1.4);
+}
+
+function diffusion(ctx, w, h, time) {
+  const cycle = Math.floor(time / diffusionCycle), age = time % diffusionCycle, t = noiseLevel(age);
+  if (cycle !== noiseCycle) {
+    // Each cycle starts from different noise.
+    const next = random(1000 + cycle), normal = () => sqrt(-2 * Math.log(next())) * cos(TAU * next());
+    noise = crystal.map(() => [normal(), normal(), normal()].map(v => v * .55));
+    noiseCycle = cycle;
+  }
+  const signal = cos(PI / 2 * t), spread = sin(PI / 2 * t);
+  const s = min(w, h) * .25, project = turningView(w, h, s, .6 + time * .18);
+  const r = (atom, p) => species[atom.type].size * s * (.82 + .3 * clamp(p[2] + .5));
+  backdrop(ctx, w, h);
+
+  // Bonds and the cell outline appear only once the structure has formed.
+  const formed = 1 - clamp(t / .08);
+  if (formed > 0) {
+    for (const edge of cubeEdges(2)) stroke(ctx, edge.map(project), `rgba(132,170,214,${.35 * formed})`, 1);
+    for (const b of crystal.filter(a => a.type === 'B')) {
+      for (const o of crystal.filter(a => a.type === 'O' && hypot(...a.at.map((v, k) => v - b.at[k])) < .51)) {
+        stroke(ctx, [project(b.at), project(o.at)], `rgba(126,208,255,${.4 * formed})`, 1.2);
+      }
+    }
+  }
+  const placed = crystal.map((atom, i) => {
+    const at = atom.at.map((v, k) => signal * v + spread * noise[i][k]);
+    return { atom, p: project(at) };
+  }).sort((a, b) => a.p[2] - b.p[2]);
+  for (const { atom, p } of placed) {
+    sphere(ctx, p[0], p[1], r(atom, p), tint(species[atom.type].color, [118, 132, 156], min(1, t * 1.4)));
+  }
+
+  // Noise level, from 1000 diffusion steps down to the structure.
+  const x = w * .07, top = h * .16, bottom = h * .74;
+  stroke(ctx, [[x, top], [x, bottom]], 'rgba(141,177,212,.3)', 2);
+  stroke(ctx, [[x, bottom - (bottom - top) * t], [x, bottom]], '#7ec0e8', 2);
+  dot(ctx, x, bottom - (bottom - top) * t, 3, '#d9f3ff');
+  label(ctx, 'Noise', x, top - 14, { align: 'center' });
+  label(ctx, `Step ${round(t * 1000)}`, x + 10, bottom - (bottom - top) * t, { color: '#9fb6cf' });
+}
+
+function cubeEdges(size) {
+  const c = [-size / 2, size / 2], edges = [];
+  for (const a of c) for (const b of c) {
+    edges.push([[c[0], a, b], [c[1], a, b]], [[a, c[0], b], [a, c[1], b]], [[a, b, c[0]], [a, b, c[1]]]);
+  }
+  return edges;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Autonomous experimentation: active learning maps a property across a wafer. A Gaussian-process
+// model predicts every die and sends the probe to the die where it is least certain.
+
+const wafer = buildWaferPlan();
+const probeInterval = .6, waferHold = 3;
+const waferCycle = (wafer.picks.length - wafer.start) * probeInterval + waferHold;
+const palette = [[29, 58, 110], [79, 163, 199], [233, 185, 122]];
+
+function buildWaferPlan() {
+  const pitch = 2 / 13, dies = [];
+  for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) {
+    const u = i * pitch, v = j * pitch, reach = hypot(abs(u) + pitch / 2, abs(v) + pitch / 2);
+    if (reach < .97) dies.push({ u, v });
+  }
+  // The property to discover: a radial trend, a tilt and one local hot spot.
+  const truth = ({ u, v }) => .5 * (1 - (u * u + v * v)) + .18 * u * v + .12 * u
+    + .38 * exp(-((u - .38) ** 2 + (v + .3) ** 2) / .06);
+  const values = dies.map(truth), low = min(...values), high = max(...values);
+  dies.forEach((d, i) => { d.truth = (values[i] - low) / (high - low); });
+
+  const length = .36, noise = 1e-4;
+  const kernel = (a, b) => exp(-((a.u - b.u) ** 2 + (a.v - b.v) ** 2) / (2 * length * length));
+  const nearest = (u, v) => dies.reduce((best, d, i) => hypot(d.u - u, d.v - v) < hypot(dies[best].u - u, dies[best].v - v) ? i : best, 0);
+  const picks = [nearest(0, 0), nearest(-.6, .42), nearest(.55, -.5)];
+  const states = [];
+  while (picks.length <= 27) {
+    const state = posterior(picks);
+    states[picks.length] = state;
+    if (picks.length === 27) break;
+    let best = 0;
+    state.variance.forEach((v, i) => { if (v > state.variance[best]) best = i; });
+    picks.push(best);
+  }
+  return { dies, picks, states, start: 3 };
+
+  function posterior(chosen) {
+    const n = chosen.length, K = chosen.map(a => chosen.map(b => kernel(dies[a], dies[b])));
+    for (let i = 0; i < n; i++) K[i][i] += noise;
+    const L = cholesky(K), mean0 = .5;
+    const y = chosen.map(i => dies[i].truth - mean0);
+    const alpha = solveUpper(L, solveLower(L, y));
+    const mean = [], variance = [];
+    for (const d of dies) {
+      const k = chosen.map(i => kernel(d, dies[i]));
+      mean.push(mean0 + k.reduce((sum, v, i) => sum + v * alpha[i], 0));
+      const z = solveLower(L, k);
+      variance.push(max(0, 1 - z.reduce((sum, v) => sum + v * v, 0)));
+    }
+    const error = sqrt(dies.reduce((sum, d, i) => sum + (mean[i] - d.truth) ** 2, 0) / dies.length);
+    return { mean, variance, error };
+  }
+}
+
+function abs(v) { return v < 0 ? -v : v; }
+
+function cholesky(A) {
+  const n = A.length, L = A.map(() => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j <= i; j++) {
+      let sum = A[i][j];
+      for (let k = 0; k < j; k++) sum -= L[i][k] * L[j][k];
+      L[i][j] = i === j ? sqrt(max(sum, 1e-12)) : sum / L[j][j];
+    }
+  }
+  return L;
+}
+function solveLower(L, b) {
+  const x = [];
+  for (let i = 0; i < b.length; i++) {
+    let sum = b[i];
+    for (let k = 0; k < i; k++) sum -= L[i][k] * x[k];
+    x.push(sum / L[i][i]);
+  }
+  return x;
+}
+function solveUpper(L, b) {
+  const n = b.length, x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    let sum = b[i];
+    for (let k = i + 1; k < n; k++) sum -= L[k][i] * x[k];
+    x[i] = sum / L[i][i];
+  }
+  return x;
+}
+
+function colorAt(t) {
+  const i = t < .5 ? 0 : 1, f = t < .5 ? t * 2 : t * 2 - 1;
+  return tint(palette[i], palette[i + 1], clamp(f));
+}
+
+function waferMap(ctx, w, h, time) {
+  const age = time % waferCycle;
+  const step = Math.floor(age / probeInterval), last = wafer.picks.length - 1;
+  const count = min(last + 1, wafer.start + step); // dies measured so far
+  const state = wafer.states[count];
+  const radius = min(w * .4, h * .38), cx = w * .46, cy = h * .5, pitch = 2 / 13 * radius;
+  backdrop(ctx, w, h);
+
+  // Wafer with its notch.
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, PI / 2 + .05, PI / 2 + TAU - .05);
+  ctx.lineTo(cx, cy + radius * .95);
+  ctx.closePath();
+  ctx.fillStyle = '#1a2a40';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(160,190,220,.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.restore();
 
-  // A partial transparent lid with a visible section edge, and its highlight.
-  face(ctx, polygon([[-1.53, -.80], [-.61, -.80], [-.61, .80], [-1.53, .80]], .12),
-    'rgba(136,201,223,.12)', 'rgba(187,231,236,.82)', 1);
-  face(ctx, [p(-.61, -.80, .12), p(-.61, .80, .12), p(-.61, .80, .10), p(-.61, -.80, .10)],
-    'rgba(173,222,230,.53)', 'rgba(173,222,230,.59)');
-  face(ctx, polygon([[-1.42, -.80], [-1.33, -.80], [-1.11, .80], [-1.2, .80]], .121),
-    'rgba(234,250,251,.085)', 'rgba(234,250,251,.02)', .3);
-  for (const x of [-1.40, 1.40]) {
-    for (const y of [-.77, .77]) {
-      const z = x < 0 ? .128 : .108;
-      const screw = Array.from({ length: 17 }, (_, i) =>
-        p(x + .044 * cos(TAU * i / 16), y + .044 * sin(TAU * i / 16), z));
-      face(ctx, screw, '#3f4547', '#c8bca6', .8);
-      stroke(ctx, [p(x - .020, y, z), p(x + .020, y, z)], '#9ea5a1', .7);
+  const measured = new Set(wafer.picks.slice(0, count));
+  wafer.dies.forEach((d, i) => {
+    const x = cx + d.u * radius - pitch / 2 + 1, y = cy + d.v * radius - pitch / 2 + 1;
+    ctx.fillStyle = rgb(colorAt(clamp(state.mean[i])));
+    ctx.fillRect(x, y, pitch - 2, pitch - 2);
+    // Uncertain dies are shaded darker.
+    ctx.fillStyle = `rgba(10,18,36,${.82 * sqrt(state.variance[i])})`;
+    ctx.fillRect(x, y, pitch - 2, pitch - 2);
+    if (measured.has(i)) {
+      ctx.strokeStyle = 'rgba(236,246,255,.9)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x + 2, y + 2, pitch - 6, pitch - 6);
     }
-  }
+  });
 
-  const fontSize = Math.max(9, Math.min(11, s * .09));
-  ctx.font = labelFont(fontSize);
-  ctx.textBaseline = 'middle';
-  for (const [text, direction, drop] of [['Inlet', -1, .49], ['Outlet', 1, -.36]]) {
-    const anchor = p(direction * 1.77, 0, .13);
-    const elbow = [anchor[0], anchor[1] + drop * s], end = [elbow[0] + direction * .12 * s, elbow[1]];
-    stroke(ctx, [anchor, elbow, end], 'rgba(173,208,220,.65)', .78);
-    dot(ctx, ...anchor, 1.7, '#c7eaf0');
-    ctx.fillStyle = '#c1d5df';
-    ctx.textAlign = direction > 0 ? 'right' : 'left';
-    ctx.fillText(text, end[0], end[1] - direction * fontSize * .85);
-  }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Autonomous experimentation: harmonic, one-dimensional heat diffusion along a rod,
-// T(x,t) ∝ exp(−x/δ) cos(ωt − x/δ). The rod colors and both sensor traces use this solution.
-
-const thermalWave = (depth, phase) => Math.exp(-depth) * cos(phase - depth);
-const rodLength = 2.95, probeDepth = 1.03;
-const rodColors = { cold: [82, 153, 197], neutral: [102, 119, 145], hot: [245, 142, 78] };
-const rodShine = [
-  [0, 'rgba(234,246,255,.32)'], [.12, 'rgba(227,243,255,.64)'], [.28, 'rgba(199,224,242,.17)'],
-  [.54, 'rgba(8,23,47,.18)'], [.88, 'rgba(4,15,27,.67)'], [1, 'rgba(146,171,184,.36)'],
-];
-
-function thermal(ctx, w, h, time) {
-  const s = Math.min(w / 4.35, h / 3.24), width = s * 3.24, left = w * .5 - width / 2, right = left + width;
-  const cy = h * .34, radius = s * .21, phase = time * 1.12 + 1.6;
-  drawDarkBackdrop(ctx, w, h);
-
-  // Color along the rod shows temperature; shading across it gives the round section.
-  const temperature = ctx.createLinearGradient(left, cy, right, cy);
-  for (let i = 0; i <= 32; i++) {
-    const t = i / 32, value = thermalWave(t * rodLength, phase);
-    const extreme = value > 0 ? rodColors.hot : rodColors.cold;
-    const color = rodColors.neutral.map((c, n) => round(mix(c, extreme[n], Math.abs(value))));
-    temperature.addColorStop(t, `rgb(${color})`);
-  }
-  const shine = ctx.createLinearGradient(0, cy - radius, 0, cy + radius);
-  for (const [at, color] of rodShine) shine.addColorStop(at, color);
-  for (const style of [temperature, shine]) {
-    ctx.fillStyle = style;
-    ctx.fillRect(left, cy - radius, width, 2 * radius);
-  }
-  for (const [x, fill, edge] of [[left, '#5b4d49', '#d6a27c'], [right, '#64778b', '#b5cbd9']]) {
+  // The probe moves from the last measured die to the next one.
+  if (count <= last) {
+    const from = wafer.dies[wafer.picks[count - 1]], to = wafer.dies[wafer.picks[count]];
+    const move = smooth((age % probeInterval) / (probeInterval * .55));
+    const x = cx + mix(from.u, to.u, move) * radius, y = cy + mix(from.v, to.v, move) * radius;
+    glow(ctx, x, y, pitch * .9, pitch * .9, 'rgba(255,210,135,.4)', 'rgba(255,210,135,0)');
+    ctx.strokeStyle = '#f0c38a';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(x, cy, s * .066, radius, 0, 0, TAU);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = edge;
+    ctx.arc(x, y, pitch * .38, 0, TAU);
     ctx.stroke();
   }
 
-  // Heater windings at the left end, and the probe contact.
-  for (let i = 0; i < 7; i++) {
-    ctx.beginPath();
-    ctx.ellipse(left + s * (.045 + i * .035), cy, s * .062, radius * 1.027, 0, -PI / 2, PI / 2);
-    for (const [ink, lineWidth] of [['#3e302d', Math.max(1.7, s * .024)], ['#c99469', Math.max(.9, s * .011)]]) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = lineWidth;
-      ctx.stroke();
-    }
-  }
-  const px = left + width * probeDepth / rodLength, py = cy - radius * .97;
-  stroke(ctx, [[px, py], [px, py - s * .14], [px + s * .14, py - s * .27], [px + s * .39, py - s * .27]], '#a1d8ec', 1.15);
-  dot(ctx, px, py, Math.max(2.3, s * .034), '#c4eff8');
-
-  // Chart of the drive and probe signals, with a key below it.
-  const chartY = h * .63, amplitude = s * .29, keyY = chartY + amplitude + Math.min(18, s * .18);
-  for (const y of [-1, 0, 1]) {
-    stroke(ctx, [[left, chartY + y * amplitude], [right, chartY + y * amplitude]], 'rgba(141,177,212,.19)', .8);
-  }
-  ctx.font = labelFont(10);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  for (const { label, color, depth, keyX, lineWidth, sampled } of [
-    { label: 'Drive', color: '#d9a57c', depth: 0, keyX: left, lineWidth: 1.15 },
-    { label: 'Probe', color: '#9edfeb', depth: probeDepth, keyX: left + 70, lineWidth: 1.9, sampled: true },
-  ]) {
-    const at = t => [left + width * t, chartY - amplitude * thermalWave(depth, phase - (1 - t) * TAU * 1.33)];
-    stroke(ctx, [[keyX, keyY], [keyX + 14, keyY]], color, 1.3);
-    if (sampled) dot(ctx, keyX + 7, keyY, 1.8, color);
-    ctx.fillStyle = '#b9cadb';
-    ctx.fillText(label, keyX + 20, keyY);
-    stroke(ctx, Array.from({ length: 96 }, (_, i) => at(i / 95)), color, lineWidth);
-    if (sampled) for (let i = 0; i <= 18; i++) dot(ctx, ...at(i / 18), Math.max(1.5, s * .019), color);
-    dot(ctx, ...at(1), 2.6, color);
-  }
+  // Map error against the number of measurements.
+  const left = w * .8, right = w * .95, top = h * .12, bottom = h * .26;
+  const errors = wafer.states.slice(wafer.start).map(s => s.error), worst = errors[0];
+  const point = (n, e) => [mix(left, right, n / (errors.length - 1)), mix(bottom, top, e / worst)];
+  stroke(ctx, [[left, top], [left, bottom], [right, bottom]], 'rgba(141,177,212,.35)', 1);
+  const done = errors.slice(0, count - wafer.start + 1);
+  if (done.length > 1) stroke(ctx, done.map((e, n) => point(n, e)), '#9edfeb', 1.4);
+  dot(ctx, ...point(done.length - 1, done.at(-1)), 2.4, '#9edfeb');
+  label(ctx, 'Map error', left, top - 10);
 }
 
 // ---------------------------------------------------------------------------------------------
 // The open item in the capability list selects the figure. Its figure name, caption and
 // description are data attributes set in technology.astro.
 
-const figures = { landscape, membrane, coldPlate, thermal };
+// still: the moment shown to visitors who prefer reduced motion
+const figures = {
+  reasoning: { draw: reasoning, still: 7.5 },
+  forces: { draw: forces, still: 4.2 },
+  diffusion: { draw: diffusion, still: 7.5 },
+  wafer: { draw: waferMap, still: (wafer.picks.length - wafer.start) * probeInterval + 1 },
+};
 const canvas = document.getElementById('capability-art');
 const caption = document.getElementById('instrument-label');
 const items = [...document.querySelectorAll('.capabilities details')];
-const stillTime = 1.12; // the moment shown to visitors who prefer reduced motion
 
 let selected = items.find(item => item.open);
-let time = 2;
+let time = reducedMotion.matches ? figures[selected.dataset.figure].still : 0;
 
 const refresh = animate(canvas, {
-  draw: (ctx, width, height) => figures[selected.dataset.figure](ctx, width, height, time),
+  draw: (ctx, width, height) => figures[selected.dataset.figure].draw(ctx, width, height, time),
   advance: seconds => { time += seconds; },
-  interval: 48,
+  interval: 40,
   maxRatio: 1.65,
 });
 
@@ -394,7 +470,7 @@ for (const item of items) {
   item.addEventListener('toggle', () => {
     if (!item.open || item === selected) return;
     selected = item;
-    time = reducedMotion.matches ? stillTime : 0;
+    time = reducedMotion.matches ? figures[item.dataset.figure].still : 0;
     caption.textContent = item.dataset.caption;
     canvas.closest('figure').setAttribute('aria-label', item.dataset.description);
     refresh();

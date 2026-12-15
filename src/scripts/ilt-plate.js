@@ -1,7 +1,7 @@
-// Careers page: a photomask and the resist pattern it prints. As the mask is corrected,
-// the print moves closer to the dashed target outline.
+// Careers page: inverse lithography (ILT). The optimizer in ilt-model.js runs in a worker; each
+// iteration it returns shows the mask moving toward curved shapes that print the target.
 import { animate, mix, random, reducedMotion, smooth } from '../lib/canvas.js';
-import { correctedMask, prints, steps, target } from './opc-model.js';
+import { createOptimizer, iterations, outline, plate, target } from './ilt-model.js';
 
 const figure = document.querySelector('.opc-plate');
 const phaseLabel = figure.querySelector('.opc-phase');
@@ -10,18 +10,40 @@ const dialog = document.getElementById('cv-dialog');
 
 const outlinePath = polygons => new Path2D(polygons.map(points => `M${points.join(' ')}Z`).join(''));
 const targetPath = outlinePath(target);
-const printPaths = prints.map(({ from, outline }) => ({ from, path: new Path2D(outline) }));
 const coupon = new Path2D('M0 0H167L170 3V105L167 108H2L0 106Z');
 const grain = grainTexture();
 
-// The mask grows its serifs out of the target's corners, so each vertex starts at the nearest one.
-const maskVertices = correctedMask.map((polygon, i) => polygon.map(end => {
-  const distance = corner => Math.hypot(corner[0] - end[0], corner[1] - end[1]);
-  return { start: target[i].reduce((a, b) => distance(b) < distance(a) ? b : a), end };
-}));
-const maskPath = amount => outlinePath(maskVertices.map(polygon =>
-  polygon.map(({ start, end }) => [mix(start[0], end[0], amount), mix(start[1], end[1], amount)])));
-const printPath = amount => printPaths.findLast(({ from }) => from <= Math.round(amount * steps)).path;
+// Each iteration's mask and print, one byte per grid cell, as they arrive from the worker.
+const results = [];
+let shown = { amount: -1 };
+
+function receive(result) {
+  results[result.iteration] = result;
+  refresh();
+}
+
+try {
+  const worker = new Worker(new URL('./ilt-worker.js', import.meta.url), { type: 'module' });
+  worker.addEventListener('message', event => receive(event.data));
+} catch {
+  // Without workers, compute on the main thread, one iteration per frame.
+  const optimizer = createOptimizer();
+  const next = () => {
+    receive(optimizer.step());
+    if (results.length <= iterations) setTimeout(next, 16);
+  };
+  setTimeout(next);
+}
+
+// The outlines at a point between two iterations, from the blend of their fields.
+function outlinesAt(amount) {
+  if (shown.amount === amount) return shown;
+  const position = Math.min(amount * iterations, results.length - 1);
+  const a = results[Math.floor(position)], b = results[Math.ceil(position)], t = position % 1;
+  const blend = field => Uint8Array.from(a[field], (v, i) => mix(v, b[field][i], t));
+  shown = { amount, mask: outlinePath(outline(blend('mask'))), print: outlinePath(outline(blend('print'))) };
+  return shown;
+}
 
 function grainTexture() {
   const canvas = document.createElement('canvas');
@@ -60,7 +82,7 @@ function fillGrain(ctx, scale) {
   ctx.save();
   ctx.scale(scale, scale);
   ctx.fillStyle = ctx.createPattern(grain, 'repeat');
-  ctx.fillRect(0, 0, 170 / scale, 108 / scale);
+  ctx.fillRect(0, 0, plate.width / scale, plate.height / scale);
   ctx.restore();
 }
 
@@ -133,6 +155,7 @@ function drawPrint(ctx, pattern, glint) {
 let elapsed = .22;
 let chosen = null; // 0 or 1 after the visitor picks a state, which stops the animation
 
+
 // One cycle: hold the original, correct it, hold the result, then go back.
 function correction() {
   if (chosen !== null) return chosen;
@@ -141,13 +164,13 @@ function correction() {
   return t < 6.85 ? smooth((t - .8) / 3.85) : 1 - smooth((t - 6.85) / 2.35);
 }
 
-const phaseNames = { original: 'Original mask', corrected: 'Corrected mask', between: 'Mask adjustment' };
-
 function updateLabels(amount) {
   const phase = amount < .025 ? 'original' : amount > .975 ? 'corrected' : 'between';
+  const step = Math.min(Math.round(amount * iterations), results.length - 1);
+  const label = { original: 'Target as mask', corrected: 'Optimized mask' }[phase] ?? `Iteration ${step}`;
+  if (phaseLabel.textContent !== label) phaseLabel.textContent = label;
   if (figure.dataset.phase === phase) return;
   figure.dataset.phase = phase;
-  phaseLabel.textContent = phaseNames[phase];
   for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.correction === phase));
 }
 
@@ -168,8 +191,11 @@ function draw(ctx, width, height, index) {
   ctx.clip(coupon);
   fillGrain(ctx, .23);
   drawRegistrationMarks(ctx);
-  if (isMask) drawMask(ctx, maskPath(amount), glint);
-  else drawPrint(ctx, printPath(amount), glint);
+  if (results.length) {
+    const { mask, print } = outlinesAt(amount);
+    if (isMask) drawMask(ctx, mask, glint);
+    else drawPrint(ctx, print, glint);
+  }
   ctx.restore();
 }
 

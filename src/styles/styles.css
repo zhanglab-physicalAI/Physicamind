@@ -146,10 +146,6 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
   .hero h1 { font-size: clamp(26px, 7.45vw, 45px); }
   .home-next { justify-self: end; width: 40px; height: 40px; }
 }
-/* The electrical test needs its full width, so phones show that scene uncropped. */
-@media (max-width: 700px) and (orientation: portrait) {
-  .hero[data-testing] .hero-film { inset: 43% 0 auto; height: min(60svh, 80vw); transform: translateY(-50%); }
-}
 @media (max-height: 500px) and (min-width: 560px) {
   .hero { min-height: 100svh; }
   .hero-film { inset: 0; mask-image: none; }
