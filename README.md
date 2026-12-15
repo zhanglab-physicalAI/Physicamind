@@ -1,57 +1,54 @@
 # Physicamind website
 
-Static site built with [Astro](https://astro.build). The output is plain HTML, CSS and the
-original vanilla JavaScript animations. No JavaScript framework is sent to the browser.
+A static site built with [Astro](https://astro.build). The pages are plain HTML and CSS. The
+animations are plain JavaScript drawn on canvas, with no framework.
 
-## Run locally
+## Run it locally
+
+Needs Node 22.23.4 or later.
 
 ```bash
 npm install
-npm run dev        # http://localhost:4321
-npm run build      # writes the static site to dist/
+npm run dev        # http://localhost:4321, updates as you edit
+npm run build      # writes the site to dist/
 npm run preview    # serves dist/
 ```
 
-Node 22 or later.
-
 ## Where things are
 
-| What | File |
+| To change | Edit |
 |---|---|
-| Settings: contact email, CV form endpoint, search indexing | `src/site.config.ts` |
-| Shared head, header, footer, icons | `src/layouts/BaseLayout.astro` |
-| Page text | `src/pages/*.astro` (one file per page) |
-| Styles | `src/styles/styles.css` |
-| Canvas animations and film player | `src/scripts/*.js` |
-| Images, film, favicon (served as-is) | `public/assets/` |
+| Contact email, CV form address, search indexing | `src/site.config.ts` |
+| Page text | `src/pages/` (one file per page) |
+| Header, footer, page metadata | `src/layouts/BaseLayout.astro` |
+| Icons | `src/components/Icon.astro` |
+| Styles | `src/styles/styles.css` (one section per page) |
+| Film, images, favicon | `public/assets/` |
 
-## Template items (not connected yet)
+Scripts in `src/scripts/`:
 
-1. **Contact email** – `contactEmail` in `src/site.config.ts` is `contact@example.com`.
-   Put the real mailbox on the physicamind-ai4s domain there.
-2. **Join Us CV form** – `careersFormAction` in `src/site.config.ts` is empty, so the form
-   checks the input but sends nothing. A static host cannot receive files. Put the POST URL of
-   a form service that accepts `multipart/form-data` with file uploads. The form sends the
-   fields `name`, `email` and `cv`.
-3. **Search indexing** – `allowIndexing` is `false`, so every page has `noindex`.
-   Set it to `true` after the site moves to the official domain.
+| Page | Scripts |
+|---|---|
+| Every page | `navigation.js` |
+| Home | `film-player.js` |
+| About | `tabs.js`, `feedback-loop.js` |
+| Technology | `architecture-zoom.js` (camera), `architecture-scenes.js` (drawings), `instruments.js` |
+| Careers | `cv-form.js`, `opc-plate.js`, `opc-model.js` (outline data) |
+| Contact | `contact-art.js` |
 
-## Deploy to GitHub Pages
+All canvas animations use `animate()` from `src/lib/canvas.js`. It handles resizing, stops
+off-screen animations, and shows a still image to visitors who prefer reduced motion.
 
-1. Push this folder to a GitHub repository, branch `main`.
-2. In the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Each push to `main` runs `.github/workflows/deploy.yml` and publishes the site at
-   `https://<user>.github.io/<repo>/`.
+## Before the official launch
 
-The workflow reads the address and sub-path from GitHub, so you do not edit any path.
-For a custom domain later, set it in **Settings → Pages → Custom domain**; the next deploy
-uses it automatically.
+Set these in `src/site.config.ts`:
 
-## Changes from the original hand-written HTML
+1. `contactEmail` is a placeholder.
+2. `careersFormAction` is empty, so the CV form sends nothing.
+3. `allowIndexing` is `false`, so search engines skip the site.
 
-- Header, footer, icon set and `<head>` are now in one layout instead of five copies.
-- CSS and JS file names carry a content hash, so the manual `?v=6` cache keys are gone.
-- All internal links and asset paths work under the `/<repo>/` sub-path.
-- The careers page inline `<style>` moved into `styles.css`.
-- Not carried over (not used by any page): `hero.webp`, `wafer.webp`, `brand-dark.png`.
-- Added: canonical URL, Open Graph tags, and a 404 page.
+## Publish
+
+Each push to `main` runs `.github/workflows/deploy.yml`, which builds the site and publishes it on
+GitHub Pages. The workflow reads the address from the repository's Pages settings, so a custom
+domain set there works without code changes.

@@ -1,188 +1,110 @@
-// If a webview blocks muted autoplay, play sampled frames from the same sequence.
-(() => {
-  "use strict";
+// Home page film. Some in-app browsers block muted autoplay or cannot load the video.
+// There, the same film plays on a canvas from sprite sheets of sampled frames.
+import { url } from '../lib/url';
+import { reducedMotion } from '../lib/canvas.js';
 
-  const hero = document.querySelector(".hero");
-  const video = document.getElementById("ambient");
-  const canvas = document.getElementById("film-frames");
-  const context = canvas.getContext("2d");
-  const scenes = [
-    { name: "crystal", start: 0 },
-    { name: "wafer", start: 5 },
-    { name: "layout", start: 11 },
-    { name: "assembly", start: 15 },
-    { name: "testing", start: 26 }
-  ];
-  const duration = 34;
-  const samplesPerSecond = 15;
-  const sheetColumns = 6;
-  const samplesPerSheet = 30;
-  const sheetCount = Math.ceil(duration * samplesPerSecond / samplesPerSheet);
-  const sheets = new Map();
-  // Deploy base path, taken from the video URL the page renders (works under /<repo>/).
-  const frameBase = video.dataset.src.replace(/assets\/[^/]*$/, "");
+const duration = 34;      // seconds
+const testingStart = 26;  // the last scene, which phones frame differently (see styles.css)
+const startupLimit = 1400; // ms to wait for the video before using the frames
 
-  let elapsed = 0;
-  let previousSample = -1;
-  let running = false;
-  let finished = false;
-  let visible = true;
-  let fallback = false;
-  let lastTime = null;
-  let animation = 0;
-  let startupTimer = 0;
-  let pendingSeek = null;
-  let seekTimer = 0;
+// Layout of assets/film-sequence-<n>.webp
+const framesPerSecond = 15, framesPerSheet = 30, sheetColumns = 6;
+const lastFrame = duration * framesPerSecond - 1;
+const lastSheet = Math.floor(lastFrame / framesPerSheet);
 
-  function markChapter() {
-    let index = 0;
-    while (index + 1 < scenes.length && scenes[index + 1].start <= elapsed) index++;
-    if (hero.dataset.scene !== scenes[index].name) hero.dataset.scene = scenes[index].name;
+const hero = document.querySelector('.hero');
+const video = hero.querySelector('video');
+const canvas = hero.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const sheets = new Map();
+
+let elapsed = 0, visible = false, playing = false, finished = false;
+let useFrames = false, drawnFrame = -1;
+let request = 0, lastTick = 0, startupTimer = 0;
+
+function setElapsed(seconds) {
+  elapsed = Math.min(duration, seconds);
+  hero.toggleAttribute('data-testing', elapsed >= testingStart);
+}
+
+function finish() {
+  setElapsed(duration);
+  finished = true;
+  sync();
+}
+
+function loadSheet(number) {
+  if (!sheets.has(number)) {
+    const image = new Image();
+    image.addEventListener('load', drawFrame);
+    image.src = url(`assets/film-sequence-${number}.webp`);
+    sheets.set(number, image);
   }
-  function sheetAt(number) {
-    if (!sheets.has(number)) {
-      const image = new Image();
-      sheets.set(number, image);
-      image.addEventListener("load", drawSample);
-      image.src = frameBase + "assets/film-sequence-" + number + ".webp";
-    }
-    return sheets.get(number);
-  }
-  function drawSample() {
-    const index = Math.min(duration * samplesPerSecond - 1, Math.floor(elapsed * samplesPerSecond));
-    if (index === previousSample) return;
-    const group = Math.floor(index / samplesPerSheet);
-    const image = sheetAt(group);
-    if (!image.complete || !image.naturalWidth) return;
-    const cell = index % samplesPerSheet;
-    const w = canvas.width, h = canvas.height;
-    context.drawImage(image, (cell % sheetColumns) * w, Math.floor(cell / sheetColumns) * h, w, h, 0, 0, w, h);
-    canvas.hidden = false;
-    previousSample = index;
-    const next = Math.min(group + 1, sheetCount - 1);
-    if (cell >= samplesPerSheet - samplesPerSecond) sheetAt(next);
-    for (const key of sheets.keys()) {
-      if (key !== group && key !== next) sheets.delete(key);
-    }
-  }
-  function tick(now) {
-    if (!running || !fallback) return;
-    if (lastTime !== null) elapsed = Math.min(duration, elapsed + (now - lastTime) / 1000);
-    lastTime = now;
-    drawSample();
-    markChapter();
-    if (elapsed >= duration) { endSequence(); return; }
-    animation = requestAnimationFrame(tick);
-  }
-  function endSequence() {
-    elapsed = duration;
-    finished = true;
-    markChapter();
-    sync();
-  }
-  function switchToFrames() {
-    if (!context || fallback) return;
-    clearTimeout(startupTimer);
-    clearTimeout(seekTimer);
-    pendingSeek = null;
-    fallback = true;
-    hero.dataset.transport = "frames";
+  return sheets.get(number);
+}
+
+function drawFrame() {
+  const frame = Math.min(lastFrame, Math.floor(elapsed * framesPerSecond));
+  if (frame === drawnFrame) return;
+  const number = Math.floor(frame / framesPerSheet), cell = frame % framesPerSheet;
+  const sheet = loadSheet(number);
+  if (!sheet.complete || !sheet.naturalWidth) return;
+  const { width, height } = canvas;
+  const x = cell % sheetColumns * width, y = Math.floor(cell / sheetColumns) * height;
+  ctx.drawImage(sheet, x, y, width, height, 0, 0, width, height);
+  canvas.hidden = false;
+  drawnFrame = frame;
+  // Load the next sheet halfway through this one. Drop the others, which are large in memory.
+  const next = Math.min(number + 1, lastSheet);
+  if (cell >= framesPerSheet / 2) loadSheet(next);
+  for (const key of sheets.keys()) if (key !== number && key !== next) sheets.delete(key);
+}
+
+function tick(now) {
+  if (lastTick) setElapsed(elapsed + (now - lastTick) / 1000);
+  lastTick = now;
+  drawFrame();
+  if (elapsed >= duration) finish();
+  else request = requestAnimationFrame(tick);
+}
+
+function switchToFrames() {
+  if (useFrames) return;
+  clearTimeout(startupTimer);
+  useFrames = true;
+  video.pause();
+  video.hidden = true;
+  drawFrame();
+  if (playing) request = requestAnimationFrame(tick);
+}
+
+// Starts or stops the film to match what the visitor can see.
+function sync() {
+  const play = visible && !finished && !document.hidden && !reducedMotion.matches;
+  if (play === playing) return;
+  playing = play;
+  clearTimeout(startupTimer);
+  cancelAnimationFrame(request);
+  lastTick = 0;
+  if (!play) {
     video.pause();
-    video.hidden = true;
-    drawSample();
-    lastTime = null;
-    if (running) animation = requestAnimationFrame(tick);
-  }
-  function attachVideo() {
-    if (video.getAttribute("src")) return;
-    video.muted = true;
-    video.src = video.canPlayType('video/mp4; codecs="avc1.42E01E"') ? video.dataset.src : video.dataset.srcWebm;
-  }
-  function sync() {
-    const play = !finished && document.documentElement.dataset.motion === "playing" && visible && !document.hidden;
-    if (play === running) return;
-    running = play;
-    clearTimeout(startupTimer);
-    cancelAnimationFrame(animation);
-    lastTime = null;
-    if (!play) { video.pause(); return; }
-    if (fallback) { animation = requestAnimationFrame(tick); return; }
-    attachVideo();
+  } else if (useFrames) {
+    request = requestAnimationFrame(tick);
+  } else {
     video.play().catch(error => {
-      if (running && error.name !== "AbortError") switchToFrames();
+      if (playing && error.name !== 'AbortError') switchToFrames();
     });
     startupTimer = setTimeout(() => {
-      if (running && (video.paused || video.readyState < 2)) switchToFrames();
-    }, 1400);
+      if (video.paused || video.readyState < 2) switchToFrames();
+    }, startupLimit);
   }
+}
 
-  video.addEventListener("playing", () => {
-    if (fallback) return;
-    clearTimeout(startupTimer);
-    hero.dataset.transport = "video";
-  });
-  video.addEventListener("error", switchToFrames);
-  video.addEventListener("ended", endSequence);
-  video.addEventListener("timeupdate", () => {
-    if (fallback || pendingSeek !== null) return;
-    elapsed = video.currentTime;
-    markChapter();
-  });
-  function seekToChapter() {
-    if (pendingSeek === null) return;
-    // Some static hosts deliver an entire video, but cannot seek to a byte
-    // range. Keep chapter jumps functional when the browser clamps the seek.
-    let seekable = false;
-    for (let i = 0; i < video.seekable.length; i++) {
-      if (video.seekable.start(i) <= pendingSeek && pendingSeek <= video.seekable.end(i)) {
-        seekable = true;
-        break;
-      }
-    }
-    if (!seekable) {
-      switchToFrames();
-      return;
-    }
-    video.currentTime = pendingSeek;
-    clearTimeout(seekTimer);
-    seekTimer = setTimeout(checkSeek, 650);
-  }
-  function checkSeek() {
-    if (pendingSeek === null) return;
-    clearTimeout(seekTimer);
-    if (Math.abs(video.currentTime - pendingSeek) > 1) switchToFrames();
-    else pendingSeek = null;
-  }
-  video.addEventListener("loadeddata", seekToChapter);
-  video.addEventListener("seeked", () => {
-    if (!video.seeking) checkSeek();
-  });
-  function selectLinkedChapter() {
-    const hash = location.hash.slice(1).toLowerCase();
-    const name = hash === "die" || hash === "package" ? "assembly" : hash;
-    const scene = scenes.find(item => item.name === name);
-    if (!scene) return;
-    finished = false;
-    elapsed = scene.start;
-    lastTime = null;
-    markChapter();
-    if (fallback) {
-      drawSample();
-    } else if (document.documentElement.dataset.motion === "paused" && !video.getAttribute("src")) {
-      switchToFrames();
-    } else {
-      attachVideo();
-      pendingSeek = elapsed;
-      if (video.readyState >= 2) seekToChapter();
-    }
-    sync();
-  }
-  window.addEventListener("hashchange", selectLinkedChapter);
+video.addEventListener('playing', () => clearTimeout(startupTimer));
+video.addEventListener('timeupdate', () => { if (!useFrames) setElapsed(video.currentTime); });
+video.addEventListener('ended', finish);
+video.addEventListener('error', switchToFrames);
 
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(hero);
-  document.addEventListener("visibilitychange", sync);
-  window.addEventListener("motionchange", sync);
-  markChapter();
-  selectLinkedChapter();
-  sync();
-})();
+new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(hero);
+document.addEventListener('visibilitychange', sync);
+reducedMotion.addEventListener('change', sync);

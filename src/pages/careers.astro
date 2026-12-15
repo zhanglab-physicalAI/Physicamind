@@ -1,21 +1,22 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { url } from '../lib/url';
+import Icon from '../components/Icon.astro';
 import { siteConfig } from '../site.config';
-// TEMPLATE: set siteConfig.careersFormAction to a form service endpoint.
-const action = siteConfig.careersFormAction.trim();
-const template = action === '';
+import { url } from '../lib/url';
+
+// Without an address in site.config.ts, the form checks the input but sends nothing.
+const action = siteConfig.careersFormAction || undefined;
 ---
-<BaseLayout title="Careers" page="careers" description="Physicamind. Build What Does Not Yet Exist."
+<BaseLayout page="careers" title="Careers" description="Physicamind. Build What Does Not Yet Exist."
   next={{ href: url('contact'), label: 'Contact' }}>
-  <section id="careers" class="section careers-section" aria-labelledby="careers-title">
-    <div class="shell careers-grid">
-      <div class="careers-copy page-heading">
-        <div class="chapter"><span class="marker"></span>Careers</div>
+  <section class="section" aria-labelledby="careers-title">
+    <div class="shell split careers-grid">
+      <div class="careers-copy page-heading prose">
+        <div class="chapter">Careers</div>
         <h1 id="careers-title">Build What Does Not Yet Exist.</h1>
         <p>We are bringing together exceptional minds in artificial intelligence, physics, and semiconductor engineering to reinvent the physical foundations of computing.</p>
         <p>We value intellectual curiosity, original thinking, scientific rigor, and the ambition to challenge what is considered possible.</p>
-        <button class="button button-primary" type="button" data-open="cv-dialog">Join Us <svg class="icon" aria-hidden="true"><use href="#arrow-up-right"/></svg></button>
+        <button class="button" type="button" data-open="cv-dialog">Join Us <Icon name="arrow-up-right" /></button>
       </div>
       <figure class="opc-plate" aria-label="An optical proximity correction simulation. Small changes to mask corners and line ends bring the predicted resist print closer to the fixed target outline.">
         <figcaption>Optical proximity correction</figcaption>
@@ -23,27 +24,40 @@ const template = action === '';
         <canvas aria-hidden="true"></canvas>
         <div class="opc-row"><b>Simulated print</b><small class="opc-target">Target outline</small></div>
         <canvas aria-hidden="true"></canvas>
-        <div class="opc-controls" role="group" aria-label="Compare mask corrections"><button type="button" data-correction="original">Original</button><button type="button" data-correction="corrected">Corrected</button></div>
+        <div class="opc-controls" role="group" aria-label="Compare mask corrections">
+          <button type="button" data-correction="original">Original</button>
+          <button type="button" data-correction="corrected">Corrected</button>
+        </div>
       </figure>
     </div>
   </section>
 
   <dialog slot="after" id="cv-dialog" class="cv-dialog" aria-labelledby="cv-title">
-    <div class="dialog-header"><div class="chapter"><span class="marker"></span>Careers</div><button type="button" class="close" data-close aria-label="Close application form"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></div>
+    <div class="dialog-header">
+      <div class="chapter">Careers</div>
+      <button type="button" class="close" aria-label="Close application form"><Icon name="close" /></button>
+    </div>
     <h2 id="cv-title">Join Us</h2>
-    <p class="form-note">{template ? 'Online applications open soon. This form does not send your details yet.' : 'Send your name, email and CV to the Physicamind team.'}</p>
-    <form id="application" method="post" enctype="multipart/form-data" action={template ? undefined : action} data-template={template ? 'true' : 'false'}>
-      <label for="candidate-name">Name</label><input id="candidate-name" name="name" type="text" autocomplete="name" required maxlength="150">
-      <label for="candidate-email">Email</label><input id="candidate-email" name="email" type="email" autocomplete="email" required>
+    <p class="form-note">{action ? 'Send your name, email and CV to the Physicamind team.' : 'Online applications open soon. This form does not send your details yet.'}</p>
+    <form method="post" enctype="multipart/form-data" action={action}>
+      <label for="candidate-name">Name</label>
+      <input id="candidate-name" name="name" type="text" autocomplete="name" required maxlength="150" pattern=".*\S.*" title="Enter your name.">
+      <label for="candidate-email">Email</label>
+      <input id="candidate-email" name="email" type="email" autocomplete="email" required>
       <label for="candidate-cv">CV</label>
-      <div class="upload-area"><svg class="icon" aria-hidden="true"><use href="#upload"/></svg><span id="file-label">Choose a file</span><small>PDF, DOC or DOCX · up to 10 MB</small><input id="candidate-cv" name="cv" type="file" accept=".pdf,.doc,.docx" required aria-describedby="file-label"></div>
-      <button class="button button-primary" type="submit">Submit application <svg class="icon" aria-hidden="true"><use href="#arrow-right"/></svg></button>
+      <div class="upload-area">
+        <Icon name="upload" />
+        <span id="file-label">Choose a file</span>
+        <small>PDF, DOC or DOCX · up to 10 MB</small>
+        <input id="candidate-cv" name="cv" type="file" accept=".pdf,.doc,.docx" required aria-describedby="file-label">
+      </div>
+      <button class="button" type="submit">Submit application <Icon name="arrow-right" /></button>
       <p class="form-response" role="status"></p>
     </form>
   </dialog>
 
   <script>
-    import '../scripts/careers-opc-model.js';
-    import '../scripts/careers-lithography.js';
+    import '../scripts/opc-plate.js';
+    import '../scripts/cv-form.js';
   </script>
 </BaseLayout>

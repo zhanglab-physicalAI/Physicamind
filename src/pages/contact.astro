@@ -1,20 +1,21 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { url } from '../lib/url';
+import Icon from '../components/Icon.astro';
 import { siteConfig } from '../site.config';
-const mail = `mailto:${siteConfig.contactEmail}`;
+import { url } from '../lib/url';
+
+const { contactEmail } = siteConfig;
 ---
-<BaseLayout title="Contact" page="contact" description="Physicamind. Let’s Build the Future."
+<BaseLayout page="contact" title="Contact" description="Physicamind. Let’s Build the Future."
   next={{ href: url(), label: 'Home', small: 'Return to' }}>
   <section class="section contact-section" aria-labelledby="contact-title">
-    <div class="shell contact-layout">
-      <div class="contact-copy page-heading">
-        <div class="chapter"><span class="marker"></span>Contact</div>
+    <div class="shell split contact-layout">
+      <div class="contact-copy page-heading prose">
+        <div class="chapter">Contact</div>
         <h1 id="contact-title">Let's Build<br>the Future.</h1>
         <p>We welcome conversations with scientists, engineers, industry partners, investors, and those who share our vision for the future of intelligence and computing.</p>
-        <!-- TEMPLATE: address comes from siteConfig.contactEmail -->
-        <a class="contact-link" href={mail}>Get in Touch <svg class="icon" aria-hidden="true"><use href="#arrow-up-right"/></svg></a>
-        <a class="email" href={mail}>{siteConfig.contactEmail}</a>
+        <a class="contact-link" href={`mailto:${contactEmail}`}>Get in Touch <Icon name="arrow-up-right" /></a>
+        <a class="email" href={`mailto:${contactEmail}`}>{contactEmail}</a>
       </div>
       <div class="contact-art" aria-hidden="true"><canvas id="brand-art"></canvas></div>
     </div>
