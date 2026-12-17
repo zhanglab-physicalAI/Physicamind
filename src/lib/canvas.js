@@ -13,7 +13,12 @@ export function random(seed) {
   };
 }
 
-export const labelFont = size => `${size}px ui-monospace, SFMono-Regular, Consolas, monospace`;
+// Label text grows with the page on windows wider than 1920 px, like the rem in styles.css.
+let textScale = 1;
+const measureText = () => { textScale = Math.max(1, innerWidth / 1920); };
+measureText();
+addEventListener('resize', measureText);
+export const labelFont = size => `${size * textScale}px ui-monospace, SFMono-Regular, Consolas, monospace`;
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 

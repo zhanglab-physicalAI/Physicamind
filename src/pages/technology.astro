@@ -1,6 +1,5 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Icon from '../components/Icon.astro';
 import { url } from '../lib/url';
 
 // figure is the name of the drawing in scripts/instruments.js that goes with each capability.
@@ -34,7 +33,7 @@ const capabilities = [
     description: 'A learned model predicts a property for every die on a wafer and sends the probe to the die where it is least certain. Each measurement sharpens the map and lowers the map error.',
   },
 ];
-------
+---
 <BaseLayout page="technology" title="Technology" description="Physicamind. From Atoms to Architecture."
   next={{ href: url('careers'), label: 'Careers' }}>
   <section class="section technology-section">
@@ -45,10 +44,6 @@ const capabilities = [
       </div>
       <figure class="architecture-figure" aria-label="An illustrated zoom from a silicon atom out to a gate-all-around nanosheet transistor, a standard cell with backside power delivery, a compute chiplet, and a chiplet package with hybrid-bonded dies and HBM stacks">
         <canvas id="architecture-zoom" aria-hidden="true"></canvas>
-        <div class="architecture-controls">
-          <input id="architecture-position" type="range" min="0" max="1000" value="0" aria-label="Explore the zoom from atom to chiplet package">
-          <button id="architecture-replay" type="button" aria-label="Replay zoom" title="Replay zoom"><Icon name="replay" /></button>
-        </div>
         <figcaption id="architecture-label">Silicon atom, electron density</figcaption>
       </figure>
       <div class="tech-console">

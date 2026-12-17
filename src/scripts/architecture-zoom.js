@@ -1,12 +1,13 @@
-// Technology page: one continuous zoom from a silicon atom out to a circuit board.
-import { animate, clamp, dot, labelFont, mix, smooth, stroke } from '../lib/canvas.js';
+// Technology page: a zoom from a silicon atom out to a chiplet package and back in, on a loop.
+import { animate, dot, labelFont, mix, reducedMotion, smooth, stroke } from '../lib/canvas.js';
 import { project, scenes } from './architecture-scenes.js';
 
-const duration = 21; // seconds for the whole zoom
+const zoom = 21;            // seconds from the atom to the package, and the same back
+const holds = [1.5, 3];     // seconds held at the atom and at the package
+const cycle = holds[0] + zoom + holds[1] + zoom;
+const still = .25;          // with reduced motion: the gate-all-around transistor
 const last = scenes.length - 1;
 const label = document.getElementById('architecture-label');
-const slider = document.getElementById('architecture-position');
-const replay = document.getElementById('architecture-replay');
 const ramp = (from, to, value) => smooth((value - from) / (to - from));
 
 // Give each scene its origin and unit length in board coordinates, from the board down.
@@ -16,9 +17,18 @@ scenes.reduceRight((parent, scene) => {
   return scene;
 }, { unit: 1, origin: [0, 0, 0] });
 
-let position = 0; // 0 at the atom, 1 at the board
-let playing = true;
+let elapsed = 0;
 let shown; // the scene named in the caption
+
+// 0 at the atom, 1 at the package.
+function positionAt(time) {
+  if (reducedMotion.matches) return still;
+  let t = time % cycle;
+  if ((t -= holds[0]) < 0) return 0;
+  if ((t -= zoom) < 0) return 1 + t / zoom;
+  if ((t -= holds[1]) < 0) return 1;
+  return 1 - t / zoom;
+}
 
 // Scenes other than the atom are drawn once and then scaled as an image.
 function cached(scene) {
@@ -86,6 +96,7 @@ function drawNotes(ctx, width, height, scene, toScreen) {
 }
 
 function draw(ctx, width, height) {
+  const position = positionAt(elapsed);
   const from = Math.min(last - 1, Math.floor(position * last));
   const t = ramp(.085, .92, position * last - from);
   const level = from + t, nearest = Math.round(level);
@@ -118,25 +129,11 @@ function draw(ctx, width, height) {
   if (shown !== nearest) {
     shown = nearest;
     label.textContent = scenes[nearest].label;
-    slider.setAttribute('aria-valuetext', scenes[nearest].label);
   }
-  slider.value = Math.round(position * 1000);
 }
 
-const refresh = animate(document.getElementById('architecture-zoom'), {
+animate(document.getElementById('architecture-zoom'), {
   draw,
-  advance: seconds => { position = Math.min(1, position + seconds / duration); },
-  running: () => playing && position < 1,
+  advance: seconds => { elapsed += seconds; },
   interval: 0,
-});
-
-slider.addEventListener('input', () => {
-  playing = false;
-  position = clamp(slider.value / 1000);
-  refresh();
-});
-replay.addEventListener('click', () => {
-  playing = true;
-  position = 0;
-  refresh();
 });
