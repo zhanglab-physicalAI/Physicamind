@@ -1,5 +1,5 @@
 // Technology page: a zoom from a silicon atom out to a chiplet package and back in, on a loop.
-import { animate, dot, labelFont, mix, reducedMotion, smooth, stroke } from '../lib/canvas.js';
+import { animate, mix, reducedMotion, smooth } from '../lib/canvas.js';
 import { project, scenes } from './architecture-scenes.js';
 
 const zoom = 21;            // seconds from the atom to the package, and the same back
@@ -7,7 +7,6 @@ const holds = [1.5, 3];     // seconds held at the atom and at the package
 const cycle = holds[0] + zoom + holds[1] + zoom;
 const still = .25;          // with reduced motion: the gate-all-around transistor
 const last = scenes.length - 1;
-const label = document.getElementById('architecture-label');
 const ramp = (from, to, value) => smooth((value - from) / (to - from));
 
 // Give each scene its origin and unit length in board coordinates, from the board down.
@@ -18,7 +17,6 @@ scenes.reduceRight((parent, scene) => {
 }, { unit: 1, origin: [0, 0, 0] });
 
 let elapsed = 0;
-let shown; // the scene named in the caption
 
 // 0 at the atom, 1 at the package.
 function positionAt(time) {
@@ -77,29 +75,11 @@ function drawBackground(ctx, width, height) {
   ctx.fillRect(0, 0, width, height);
 }
 
-function drawNotes(ctx, width, height, scene, toScreen) {
-  ctx.font = labelFont(width < 540 ? 10 : 12);
-  ctx.textBaseline = 'middle';
-  for (const [point, text, fx, fy] of scene.notes) {
-    const anchor = toScreen(point.map((v, k) => scene.origin[k] + v * scene.unit));
-    const x = fx * width, y = fy * height, side = x < anchor[0] ? -1 : 1;
-    const textWidth = ctx.measureText(text).width;
-    const textX = side < 0 ? Math.max(7, x - textWidth) : Math.min(width - textWidth - 7, x);
-    stroke(ctx, [anchor, [x - side * 14, y], [x - side * 5, y]], 'rgba(183,211,222,.64)', .85);
-    dot(ctx, ...anchor, 1.8, '#d4e1e8');
-    // The dark outline keeps the text readable where it crosses the drawing.
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#152438';
-    ctx.strokeText(text, textX, y);
-    ctx.fillText(text, textX, y);
-  }
-}
-
 function draw(ctx, width, height) {
   const position = positionAt(elapsed);
   const from = Math.min(last - 1, Math.floor(position * last));
   const t = ramp(.085, .92, position * last - from);
-  const level = from + t, nearest = Math.round(level);
+  const level = from + t;
   const { scale, toScreen } = camera(from, t, width, height);
 
   drawBackground(ctx, width, height);
@@ -117,18 +97,6 @@ function draw(ctx, width, height) {
       scene.draw(ctx, opacity);
     }
     ctx.restore();
-  }
-
-  const noteOpacity = 1 - ramp(.045, .39, Math.abs(level - nearest));
-  if (noteOpacity > .05) {
-    ctx.save();
-    ctx.globalAlpha = noteOpacity;
-    drawNotes(ctx, width, height, scenes[nearest], toScreen);
-    ctx.restore();
-  }
-  if (shown !== nearest) {
-    shown = nearest;
-    label.textContent = scenes[nearest].label;
   }
 }
 

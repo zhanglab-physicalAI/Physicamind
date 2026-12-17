@@ -311,56 +311,29 @@ function drawPackage(g) {
 //   at, scale  position and size inside the next larger scene
 //   view       width that the camera shows
 //   bounds     the scene's extent in 3-D, which sets the area cached as an image
-//   notes      [point, text, x, y], with the text position as a fraction of the canvas
 
 export const scenes = [
+  // Silicon atom, electron density
+  { draw: drawAtom, at: atomSite, scale: .06, view: 3.32 },
+  // Gate-all-around nanosheet transistor with a backside power contact
   {
-    label: 'Silicon atom, electron density',
-    draw: drawAtom, at: atomSite, scale: .06, view: 3.32,
-    notes: [],
-  },
-  {
-    label: 'Gate-all-around nanosheet transistor, backside power',
     draw: g => drawTransistor(g, 'n'), at: [0, .45, 0], scale: cellDevice, view: 3.3,
     bounds: [[-.9, -.5, -.5], [.9, .5, .85]],
-    notes: [
-      [[-.52, -.1, .48], 'Source', .14, .34],
-      [[0, -.4, .8], 'Gate', .42, .1],
-      [[.52, .1, .8], 'Drain', .82, .2],
-      [[-.03, sheetWidth, .24], 'Nanosheets', .6, .78],
-      [[-.5, .27, -.2], 'Backside contact', .14, .82],
-    ],
   },
+  // Standard cell with backside power delivery
   {
-    label: 'Standard cell, backside power delivery',
     draw: drawCell, at: [cellX, cellY, cellZ], scale: cellScale, view: 3.3,
     bounds: [[-1.65, -1.05, -.25], [1.45, 1.05, .35]],
-    notes: [
-      [[-1.2, .72, .8 * u], 'Front-side signal wires', .16, .18],
-      [[-1.55, .45, -.4 * u], 'Backside power rail', .1, .78],
-      [[.25, .45, -.2 * u], 'Nano-TSV', .62, .9],
-    ],
   },
+  // Compute chiplet
   {
-    label: 'Compute chiplet',
     draw: drawChiplet, at: [chipletX, chipletY, chipletZ], scale: chipletScale, view: 3.95,
     bounds: [[-1.95, -1.2, -.14], [1.95, 1.2, .02]],
-    notes: [
-      [[-1.4, -.85, .006], 'Compute units', .2, .2],
-      [[-.4, -.02, .006], 'SRAM cache', .44, .8],
-      [[1.2, 0, .006], 'Die-to-die interface', .84, .22],
-    ],
   },
+  // Chiplet package: compute chiplets hybrid-bonded on base dies, HBM stacks, interposer
   {
-    label: 'Chiplet package, 3D hybrid bonding with HBM',
     draw: drawPackage, at: [0, 0, 0], scale: 1, view: 5,
     bounds: [[-2.35, -1.5, -.16], [2.35, 1.5, .3]],
-    notes: [
-      [[-.51, -.2375, chipletZ], 'Compute chiplets on base dies', .3, .14],
-      [[1.56, .75, .27], 'HBM stack', .86, .82],
-      [[1.9, -1.1, .05], 'Silicon interposer', .88, .14],
-      [[-2.1, 1.3, 0], 'Package substrate', .12, .86],
-    ],
   },
 ];
 

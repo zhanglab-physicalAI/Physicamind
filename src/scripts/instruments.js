@@ -1,6 +1,6 @@
 // Technology page: one animated figure for each capability in the list beside it. Each shows a
 // current AI-for-science method in a simplified form.
-import { animate, clamp, dot, glow, labelFont, mix, random, reducedMotion, smooth, stroke, TAU } from '../lib/canvas.js';
+import { animate, clamp, dot, glow, mix, random, reducedMotion, smooth, stroke, TAU } from '../lib/canvas.js';
 
 const { sin, cos, exp, sqrt, hypot, round, min, max, PI } = Math;
 
@@ -15,14 +15,6 @@ function backdrop(ctx, w, h) {
   ctx.fillStyle = '#0a1224';
   ctx.fillRect(0, 0, w, h);
   glow(ctx, w * .48, h * .46, w * .62, h * .58, 'rgba(35,70,111,.5)', 'rgba(35,70,111,0)');
-}
-
-function label(ctx, text, x, y, { color = '#b9cadb', align = 'left', size = 10 } = {}) {
-  ctx.font = labelFont(size);
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
 }
 
 // A shaded ball, lit from the upper left.
@@ -142,9 +134,6 @@ function reasoning(ctx, w, h, time) {
       stroke(ctx, [[x - k, y + k], [x + k, y - k]], '#e08a7a', 1.2);
     }
   }
-  const root = tree[0], leaf = tree.find(n => n.onPath && n.depth === 4);
-  label(ctx, 'Observation', root.x * w, root.y * h + r * 4.5, { align: 'center' });
-  if (verified >= 1) label(ctx, 'Hypothesis', leaf.x * w, leaf.y * h - r * 4.5, { color: '#f0d3a8', align: 'center' });
   ctx.restore();
 }
 
@@ -272,14 +261,6 @@ function diffusion(ctx, w, h, time) {
   for (const { atom, p } of placed) {
     sphere(ctx, p[0], p[1], r(atom, p), tint(species[atom.type].color, [118, 132, 156], min(1, t * 1.4)));
   }
-
-  // Noise level, from 1000 diffusion steps down to the structure.
-  const x = w * .07, top = h * .16, bottom = h * .74;
-  stroke(ctx, [[x, top], [x, bottom]], 'rgba(141,177,212,.3)', 2);
-  stroke(ctx, [[x, bottom - (bottom - top) * t], [x, bottom]], '#7ec0e8', 2);
-  dot(ctx, x, bottom - (bottom - top) * t, 3, '#d9f3ff');
-  label(ctx, 'Noise', x, top - 14, { align: 'center' });
-  label(ctx, `Step ${round(t * 1000)}`, x + 10, bottom - (bottom - top) * t, { color: '#9fb6cf' });
 }
 
 function cubeEdges(size) {
@@ -339,8 +320,7 @@ function buildWaferPlan() {
       const z = solveLower(L, k);
       variance.push(max(0, 1 - z.reduce((sum, v) => sum + v * v, 0)));
     }
-    const error = sqrt(dies.reduce((sum, d, i) => sum + (mean[i] - d.truth) ** 2, 0) / dies.length);
-    return { mean, variance, error };
+    return { mean, variance };
   }
 }
 
@@ -386,7 +366,7 @@ function waferMap(ctx, w, h, time) {
   const step = Math.floor(age / probeInterval), last = wafer.picks.length - 1;
   const count = min(last + 1, wafer.start + step); // dies measured so far
   const state = wafer.states[count];
-  const radius = min(w * .4, h * .38), cx = w * .46, cy = h * .5, pitch = 2 / 13 * radius;
+  const radius = min(w * .4, h * .38), cx = w * .5, cy = h * .5, pitch = 2 / 13 * radius;
   backdrop(ctx, w, h);
 
   // Wafer with its notch.
@@ -429,21 +409,11 @@ function waferMap(ctx, w, h, time) {
     ctx.arc(x, y, pitch * .38, 0, TAU);
     ctx.stroke();
   }
-
-  // Map error against the number of measurements.
-  const left = w * .8, right = w * .95, top = h * .12, bottom = h * .26;
-  const errors = wafer.states.slice(wafer.start).map(s => s.error), worst = errors[0];
-  const point = (n, e) => [mix(left, right, n / (errors.length - 1)), mix(bottom, top, e / worst)];
-  stroke(ctx, [[left, top], [left, bottom], [right, bottom]], 'rgba(141,177,212,.35)', 1);
-  const done = errors.slice(0, count - wafer.start + 1);
-  if (done.length > 1) stroke(ctx, done.map((e, n) => point(n, e)), '#9edfeb', 1.4);
-  dot(ctx, ...point(done.length - 1, done.at(-1)), 2.4, '#9edfeb');
-  label(ctx, 'Map error', left, top - 10);
 }
 
 // ---------------------------------------------------------------------------------------------
-// The open item in the capability list selects the figure. Its figure name, caption and
-// description are data attributes set in technology.astro.
+// The open item in the capability list selects the figure. Its figure name and description
+// are data attributes set in technology.astro.
 
 // still: the moment shown to visitors who prefer reduced motion
 const figures = {
@@ -453,7 +423,6 @@ const figures = {
   wafer: { draw: waferMap, still: (wafer.picks.length - wafer.start) * probeInterval + 1 },
 };
 const canvas = document.getElementById('capability-art');
-const caption = document.getElementById('instrument-label');
 const items = [...document.querySelectorAll('.capabilities details')];
 
 let selected = items.find(item => item.open);
@@ -471,7 +440,6 @@ for (const item of items) {
     if (!item.open || item === selected) return;
     selected = item;
     time = reducedMotion.matches ? figures[item.dataset.figure].still : 0;
-    caption.textContent = item.dataset.caption;
     canvas.closest('figure').setAttribute('aria-label', item.dataset.description);
     refresh();
   });

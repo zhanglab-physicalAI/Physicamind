@@ -8,28 +8,24 @@ const capabilities = [
     title: 'Scientific Reasoning',
     body: 'Understanding scientific knowledge, reasoning from first principles, and generating new hypotheses.',
     figure: 'reasoning',
-    caption: 'Reasoning tree search, verified hypothesis',
     description: 'A reasoning model expands candidate steps from an observation, prunes the steps that fail a check, and keeps one verified path to a hypothesis.',
   },
   {
     title: 'Physics-Native AI',
     body: 'Integrating physical laws and computational models into the foundations of artificial intelligence.',
     figure: 'forces',
-    caption: 'Equivariant graph network, atomic forces',
     description: 'An equivariant graph neural network passes messages along the bonds of a distorted silicon cluster and predicts a force on every atom. As the cluster turns, the predicted forces turn with it.',
   },
   {
     title: 'Generative Engineering',
     body: 'Discovering and optimizing materials, devices, circuits, and manufacturing processes across vast design spaces.',
     figure: 'diffusion',
-    caption: 'Diffusion model, crystal structure generation',
     description: 'A diffusion model starts from random atom positions and types and removes noise step by step until a perovskite crystal forms.',
   },
   {
     title: 'Autonomous Experimentation',
     body: 'Connecting intelligence with the physical world through experimentation, validation, and continuous learning.',
     figure: 'wafer',
-    caption: 'Active learning, adaptive wafer mapping',
     description: 'A learned model predicts a property for every die on a wafer and sends the probe to the die where it is least certain. Each measurement sharpens the map and lowers the map error.',
   },
 ];
@@ -44,16 +40,14 @@ const capabilities = [
       </div>
       <figure class="architecture-figure" aria-label="An illustrated zoom from a silicon atom out to a gate-all-around nanosheet transistor, a standard cell with backside power delivery, a compute chiplet, and a chiplet package with hybrid-bonded dies and HBM stacks">
         <canvas id="architecture-zoom" aria-hidden="true"></canvas>
-        <figcaption id="architecture-label">Silicon atom, electron density</figcaption>
       </figure>
       <div class="tech-console">
         <figure class="figure instrument" aria-label={capabilities[0].description}>
           <canvas id="capability-art" aria-hidden="true"></canvas>
-          <figcaption><span id="instrument-label">{capabilities[0].caption}</span></figcaption>
         </figure>
         <div class="capabilities">
-          {capabilities.map(({ title, body, figure, caption, description }, i) => (
-            <details name="capabilities" open={i === 0} data-figure={figure} data-caption={caption} data-description={description}>
+          {capabilities.map(({ title, body, figure, description }, i) => (
+            <details name="capabilities" open={i === 0} data-figure={figure} data-description={description}>
               <summary>{title}<span class="expand-icon"></span></summary>
               <p>{body}</p>
             </details>

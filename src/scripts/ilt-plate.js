@@ -5,7 +5,6 @@ import { animate, mix, random, reducedMotion, smooth } from '../lib/canvas.js';
 import { createOptimizer, iterations, outline, plate, target } from './ilt-model.js';
 
 const figure = document.querySelector('.opc-plate');
-const phaseLabel = figure.querySelector('.opc-phase');
 const dialog = document.getElementById('cv-dialog');
 
 const outlinePath = polygons => new Path2D(polygons.map(points => `M${points.join(' ')}Z`).join(''));
@@ -172,19 +171,12 @@ function moment() {
   return { amount: 1, fade: t < 0 ? 0 : smooth(t / cycle.fade) };
 }
 
-function updateLabel({ amount, fade }) {
-  const step = Math.min(Math.round(amount * iterations), results.length - 1);
-  const label = amount < .025 || fade > .5 ? 'Target as mask' : amount > .975 ? 'Optimized mask' : `Iteration ${step}`;
-  if (phaseLabel.textContent !== label) phaseLabel.textContent = label;
-}
-
 // Both plates share one oblique view and scale, so the mask and its print compare directly.
 function draw(ctx, width, height, index) {
   const isMask = index === 0, now = moment();
   const time = reducedMotion.matches ? 1.5 : elapsed;
   const glint = (Math.sin(time * .78 - .45) + 1) / 2;
   const sx = width / 203, sy = height / 142;
-  updateLabel(now);
   ctx.clearRect(0, 0, width, height);
   ctx.translate(width / 2, height / 2);
   ctx.transform(sx, -.135 * sy, .155 * sx, sy, 0, 0);

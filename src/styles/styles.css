@@ -66,12 +66,9 @@ a, button, summary, input { -webkit-tap-highlight-color: transparent; }
 /* Two columns, text first. The about, careers and contact pages use this. */
 .split { display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; gap: 7vw; }
 
-/* Animated figures with a small caption in the corner. */
+/* Animated figures in a frame. The pictures explain themselves: no captions or legends. */
 .figure { position: relative; overflow: hidden; border: 1px solid var(--rule); }
 .figure canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.figure figcaption { position: absolute; left: 1.4375rem; bottom: 1.1875rem; display: flex; gap: 1.1875rem; color: var(--copy); font-family: var(--mono); font-size: .5625rem; letter-spacing: .07em; text-transform: uppercase; }
-.figure figcaption span { display: inline-flex; align-items: center; gap: .375rem; }
-.figure figcaption span::before { content: ""; width: .3125rem; height: .3125rem; border-radius: 50%; background: #78a2ff; }
 
 @media (max-width: 700px) {
   .section { padding-block: 2.625rem; }
@@ -172,7 +169,6 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 /* ---------- About ---------- */
 
 .feedback-figure { aspect-ratio: 1.26; background: radial-gradient(ellipse at 53% 45%, #172840, var(--surface) 78%); }
-.feedback-figure figcaption span:last-child::before { background: #b4c6de; }
 .vision { display: grid; grid-template-columns: .64fr 1.1fr; align-items: start; gap: 7vw; margin-top: clamp(2.5rem, 5vw, 5.3125rem); padding-top: clamp(1.875rem, 3.5vw, 3.4375rem); border-top: 1px solid var(--rule); }
 .vision-tabs { display: flex; gap: 1.625rem; width: max-content; border-bottom: 1px solid var(--rule); }
 .vision-tabs button { margin-bottom: -1px; padding: 0 0 .75rem; border-bottom: 2px solid transparent; color: var(--muted); font-size: .875rem; }
@@ -182,7 +178,6 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 
 @media (max-width: 960px) {
   .about-opening { gap: 4.5vw; }
-  .feedback-figure figcaption { left: .75rem; gap: .4375rem; font-size: .5rem; }
 }
 @media (max-width: 700px) {
   .about-opening { row-gap: 1.375rem; }
@@ -198,14 +193,12 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 .architecture-heading h1 { font-size: clamp(2.75rem, 5vw, 5.625rem); }
 
 .architecture-figure { overflow: hidden; border: 1px solid #2a374a; background: #081120; }
-/* Tall enough to fill the window, short enough that the caption clears the footer: the 11.2vw and
-   6.25rem are the page heading above the figure and the caption below it. */
-#architecture-zoom { display: block; width: 100%; height: clamp(20rem, min(51vw, 100svh - var(--header-height) - var(--footer-height) - 11.2vw - 6.25rem), 40rem); }
-#architecture-label { padding: 1.25rem clamp(.875rem, 2vw, 2rem); color: #d3dfe9; font: .75rem/1.35 var(--mono); }
+/* Tall enough to fill the window, short enough to clear the footer: the 11.2vw and 2.75rem are
+   the page heading above the figure and a small gap below it. */
+#architecture-zoom { display: block; width: 100%; height: clamp(20rem, min(51vw, 100svh - var(--header-height) - var(--footer-height) - 11.2vw - 2.75rem), 40rem); }
 
 .tech-console { display: grid; grid-template: "capabilities instrument" / .86fr 1.15fr; align-items: start; column-gap: 6vw; margin-top: clamp(3rem, 6vw, 6.25rem); }
 .instrument { --ratio: 1.13; grid-area: instrument; position: sticky; top: calc(var(--header-height) + 1.875rem); aspect-ratio: var(--ratio); border-color: #29354e; background: radial-gradient(ellipse at 50% 48%, #102142, #080f21 86%); }
-.instrument figcaption { color: #c0d3f5; }
 .capabilities { grid-area: capabilities; border-top: 1px solid #394354; }
 .capabilities details { border-bottom: 1px solid #394354; }
 .capabilities summary { display: flex; align-items: center; justify-content: space-between; gap: .875rem; padding: 1.0625rem 0; color: #bfc7d4; font-size: clamp(1.25rem, 1.62vw, 1.8125rem); line-height: 1.15; letter-spacing: -.04em; list-style: none; cursor: pointer; }
@@ -227,8 +220,7 @@ details[open] .expand-icon::after { transform: none; }
 }
 @media (max-width: 700px) {
   .technology-section { padding-top: 2.625rem; }
-  #architecture-zoom { height: clamp(12rem, min(87vw, 100svh - var(--header-height) - var(--footer-height) - 15.2rem), 28.75rem); }
-  #architecture-label { font-size: .625rem; }
+  #architecture-zoom { height: clamp(12rem, min(87vw, 100svh - var(--header-height) - var(--footer-height) - 12rem), 28.75rem); }
   .tech-console { grid-template: "capabilities" "instrument" / 1fr; row-gap: 1.375rem; }
   .instrument { --ratio: 1.45; position: relative; top: auto; }
   .tech-prose { display: block; }
@@ -240,14 +232,8 @@ details[open] .expand-icon::after { transform: none; }
 .careers-copy h1 { max-width: 10ch; margin-bottom: 1.625rem; }
 .careers-copy .button { justify-content: space-between; min-width: 9.0625rem; margin-top: 1.6875rem; }
 
-.opc-plate { padding: clamp(1.0625rem, 2.1vw, 2.125rem) 0; border: 1px solid #223247; background: radial-gradient(ellipse at 52% 45%, #1a2a3d, #0a1424 72%, #08101c); color: #e4eaf2; }
-.opc-plate figcaption, .opc-row { margin-inline: 5.3%; }
-.opc-plate figcaption { font-size: clamp(1rem, 1.45vw, 1.5rem); font-weight: 450; line-height: 1.2; letter-spacing: -.035em; }
+.opc-plate { display: grid; gap: clamp(.5rem, 1.4vw, 1.5rem); padding: clamp(1.0625rem, 2.1vw, 2.125rem) 0; border: 1px solid #223247; background: radial-gradient(ellipse at 52% 45%, #1a2a3d, #0a1424 72%, #08101c); }
 .opc-plate canvas { display: block; width: 100%; aspect-ratio: 3.15; }
-.opc-row { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; color: #c7d3df; font: .6875rem/1.2 var(--mono); }
-.opc-row b { font-weight: 500; }
-.opc-row small { color: #9eb0c1; font: inherit; }
-.opc-target::before { content: ""; display: inline-block; width: .875rem; margin: 0 .4375rem 3px 0; border-top: 1px dashed #8bf4f2; }
 
 .cv-dialog { width: 30.625rem; max-width: calc(100% - 2rem); max-height: 92dvh; padding: clamp(1.5rem, 3vw, 2.625rem); border: 1px solid var(--rule); background: var(--surface); color: var(--ink); }
 .cv-dialog::backdrop { background: #020611cd; backdrop-filter: blur(.3125rem); }
@@ -273,7 +259,6 @@ details[open] .expand-icon::after { transform: none; }
 @media (max-width: 700px) {
   .careers-grid { gap: 1.75rem; }
   .opc-plate canvas { aspect-ratio: 2.8; }
-  .opc-row { font-size: .625rem; }
 }
 
 /* ---------- Contact ---------- */
