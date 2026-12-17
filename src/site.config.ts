@@ -4,8 +4,7 @@ export const siteConfig = {
   name: 'Physicamind',
   tagline: 'Build Superintelligence to Accelerate Computing',
 
-  // TODO: the public address on the Contact page.
-  contactEmail: 'contact@example.com',
+  contactEmail: 'contact@physicamind.com',
 
   // TODO: the address that receives the "Join Us" form. GitHub Pages cannot receive files, so use
   // a form service that accepts multipart/form-data with file uploads (fields: name, email, cv).

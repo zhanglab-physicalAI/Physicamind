@@ -18,9 +18,8 @@ const action = siteConfig.careersFormAction || undefined;
         <p>We value intellectual curiosity, original thinking, scientific rigor, and the ambition to challenge what is considered possible.</p>
         <button class="button" type="button" data-open="cv-dialog">Join Us <Icon name="arrow-up-right" /></button>
       </div>
-      <figure class="opc-plate" aria-label="An inverse lithography simulation. Gradient descent reshapes the mask into curved shapes until the predicted resist print matches the fixed target outline, also slightly out of focus.">
-        <canvas aria-hidden="true"></canvas>
-        <canvas aria-hidden="true"></canvas>
+      <figure class="careers-art" role="img" aria-label="A photonic chip concept brings three disciplines together. AI researchers explore ring geometries, physicists model light circulating in the ring and chip engineers lay out the device. Their views align on one silicon ring resonator.">
+        <canvas id="careers-art" aria-hidden="true"></canvas>
       </figure>
     </div>
   </section>
@@ -50,7 +49,7 @@ const action = siteConfig.careersFormAction || undefined;
   </dialog>
 
   <script>
-    import '../scripts/ilt-plate.js';
+    import '../scripts/careers-art.js';
     import '../scripts/cv-form.js';
   </script>
 </BaseLayout>

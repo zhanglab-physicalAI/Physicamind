@@ -1,7 +1,7 @@
 # Physicamind website
 
-A static site built with [Astro](https://astro.build). The pages are plain HTML and CSS. The
-animations are plain JavaScript drawn on canvas, with no framework.
+A static site built with [Astro](https://astro.build). The pages are plain HTML and CSS. The homepage uses
+a looping film. The other pages draw animations on canvas with plain JavaScript.
 
 ## Run it locally
 
@@ -29,21 +29,21 @@ Scripts in `src/scripts/`:
 
 | Page | Scripts |
 |---|---|
-| Every page | `navigation.js` |
-| Home | `film-player.js` |
-| About | `tabs.js`, `feedback-loop.js` |
-| Technology | `architecture-zoom.js` (camera), `architecture-scenes.js` (atom to chiplet package), `instruments.js` (four capability figures) |
-| Careers | `cv-form.js`, `ilt-plate.js` (drawing), `ilt-model.js` (inverse lithography), `ilt-worker.js` |
+| Every page | `navigation.js`, `motion.js` |
+| Home | `film-player.js` (process film and stills) |
+| About | `tabs.js`, `instruments.js` (feedback loop) |
+| Technology | `architecture-zoom.js` (silicon to PCB), `instruments.js` (four capability figures) |
+| Careers | `cv-form.js`, `careers-art.js` (ring resonator) |
 | Contact | `contact-art.js` |
 
-All canvas animations use `animate()` from `src/lib/canvas.js`. It handles resizing, stops
-off-screen animations, and shows a still image to visitors who prefer reduced motion.
+The motion controls honor reduced motion and save the pause setting for the session.
+The homepage film and its scene stills are in `public/assets/process*`.
 
 ## Before the official launch
 
 Set these in `src/site.config.ts`:
 
-1. `contactEmail` is a placeholder.
+1. Confirm the `contactEmail` mailbox is ready.
 2. `careersFormAction` is empty, so the CV form sends nothing.
 3. `allowIndexing` is `false`, so search engines skip the site.
 

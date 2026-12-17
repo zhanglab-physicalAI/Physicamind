@@ -2,52 +2,55 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { url } from '../lib/url';
 
-// figure is the name of the drawing in scripts/instruments.js that goes with each capability.
 const capabilities = [
   {
+    id: 'reasoning',
     title: 'Scientific Reasoning',
     body: 'Understanding scientific knowledge, reasoning from first principles, and generating new hypotheses.',
-    figure: 'reasoning',
-    description: 'A reasoning model expands candidate steps from an observation, prunes the steps that fail a check, and keeps one verified path to a hypothesis.',
   },
   {
+    id: 'physics',
     title: 'Physics-Native AI',
     body: 'Integrating physical laws and computational models into the foundations of artificial intelligence.',
-    figure: 'forces',
-    description: 'An equivariant graph neural network passes messages along the bonds of a distorted silicon cluster and predicts a force on every atom. As the cluster turns, the predicted forces turn with it.',
   },
   {
+    id: 'engineering',
     title: 'Generative Engineering',
     body: 'Discovering and optimizing materials, devices, circuits, and manufacturing processes across vast design spaces.',
-    figure: 'diffusion',
-    description: 'A diffusion model starts from random atom positions and types and removes noise step by step until a perovskite crystal forms.',
   },
   {
+    id: 'experimentation',
     title: 'Autonomous Experimentation',
     body: 'Connecting intelligence with the physical world through experimentation, validation, and continuous learning.',
-    figure: 'wafer',
-    description: 'A learned model predicts a property for every die on a wafer and sends the probe to the die where it is least certain. Each measurement sharpens the map and lowers the map error.',
   },
 ];
 ---
 <BaseLayout page="technology" title="Technology" description="Physicamind. From Atoms to Architecture."
   next={{ href: url('careers'), label: 'Careers' }}>
-  <section class="section technology-section">
+  <section class="technology-section section">
     <div class="shell">
       <div class="page-heading architecture-heading">
         <div class="chapter">Technology</div>
         <h1>From Atoms to Architecture</h1>
       </div>
-      <figure class="architecture-figure" aria-label="An illustrated zoom from a silicon atom out to a gate-all-around nanosheet transistor, a standard cell with backside power delivery, a compute chiplet, and a chiplet package with hybrid-bonded dies and HBM stacks">
+      <figure id="architecture-figure" aria-label="From silicon bonds to a CFET with three red nMOS nanosheets above three blue pMOS nanosheets. A shared gate selects which transistor drives the inverter output. The view pulls back to a die and a wire-bonded package on a board. Dimensions are exaggerated.">
         <canvas id="architecture-zoom" aria-hidden="true"></canvas>
+        <div class="architecture-controls">
+          <input id="architecture-position" type="range" min="0" max="1000" value="0" aria-label="Explore the zoom from atom to circuit board">
+          <button id="architecture-replay" type="button" aria-label="Replay zoom" title="Replay zoom">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .6 6.5M4 4v6h6"/></svg>
+          </button>
+        </div>
+        <figcaption id="architecture-label">Silicon · four nearest neighbors</figcaption>
       </figure>
       <div class="tech-console">
-        <figure class="figure instrument" aria-label={capabilities[0].description}>
+        <figure class="figure instrument" aria-label="Interactive scientific illustration of Physicamind’s four capabilities">
           <canvas id="capability-art" aria-hidden="true"></canvas>
+          <figcaption><span id="instrument-label">Two-state energy model</span></figcaption>
         </figure>
         <div class="capabilities">
-          {capabilities.map(({ title, body, figure, description }, i) => (
-            <details name="capabilities" open={i === 0} data-figure={figure} data-description={description}>
+          {capabilities.map(({ id, title, body }, i) => (
+            <details id={id} name="capabilities" open={i === 0}>
               <summary>{title}<span class="expand-icon"></span></summary>
               <p>{body}</p>
             </details>
@@ -63,7 +66,7 @@ const capabilities = [
     </div>
   </section>
   <script>
-    import '../scripts/architecture-zoom.js';
     import '../scripts/instruments.js';
+    import '../scripts/architecture-zoom.js';
   </script>
 </BaseLayout>
