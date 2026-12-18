@@ -3,6 +3,9 @@
 A static site built with [Astro](https://astro.build). The pages are plain HTML and CSS. The homepage uses
 a looping film. The other pages draw animations on canvas with plain JavaScript.
 
+**Before you change anything, read [AGENTS.md](AGENTS.md):** the rules every change must keep, and
+how changes go live. `npm run check` tests them, and the deploy stops if it fails.
+
 ## Run it locally
 
 Needs Node 22.23.4 or later.
@@ -10,7 +13,8 @@ Needs Node 22.23.4 or later.
 ```bash
 npm install
 npm run dev        # http://localhost:4321, updates as you edit
-npm run build      # writes the site to dist/
+npm run check      # tests the site rules in AGENTS.md
+npm run build      # runs the check, then writes the site to dist/
 npm run preview    # serves dist/
 ```
 
@@ -36,7 +40,8 @@ Scripts in `src/scripts/`:
 | Careers | `cv-form.js`, `careers-art.js` (ring resonator) |
 | Contact | `contact-art.js` |
 
-Every animation plays and loops on its own, with no controls, captions, legends or labels: the pictures explain themselves. With reduced motion turned on, each one shows a still frame.
+Every animation plays and loops on its own, with no controls, captions, legends or labels: the
+pictures explain themselves. With reduced motion turned on, each one shows a still frame.
 The homepage film and its scene stills are in `public/assets/process*`.
 
 ## Before the official launch
@@ -49,6 +54,6 @@ Set these in `src/site.config.ts`:
 
 ## Publish
 
-Each push to `main` runs `.github/workflows/deploy.yml`, which builds the site and publishes it on
-GitHub Pages. The workflow reads the address from the repository's Pages settings, so a custom
+Each push to `main` runs `.github/workflows/deploy.yml`, which checks the site rules, builds the site
+and publishes it on GitHub Pages. If the check fails, nothing is published. The workflow reads the address from the repository's Pages settings, so a custom
 domain set there works without code changes.
