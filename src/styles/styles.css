@@ -159,7 +159,6 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
   .hero-copy { grid-template-columns: 1fr 2.5625rem; align-items: center; gap: .75rem; padding-bottom: max(5.6svh, env(safe-area-inset-bottom)); }
   .hero h1 { font-size: min(8vw, calc((100vw - 6.0625rem) / 10.4), 4.25rem); }
   .home-next { width: 2.5625rem; height: 2.5625rem; }
-  .hero[data-scene="assembly"] :is(video, img) { transform: scale(1.12); }
 }
 @media (max-width: 700px) {
   [data-page="index"] .header-inner { min-height: 4.1875rem; }

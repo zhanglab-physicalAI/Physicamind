@@ -39,11 +39,6 @@
     const gradient=g.createLinearGradient(-1.5,.9,1.4,-1);
     gradient.addColorStop(0,a);gradient.addColorStop(.53,b);gradient.addColorStop(1,c);return gradient;
   }
-  function hole(g,x,y,r,z,center='#0b1720') {
-    const ring=(radius,ink)=>shape(g,Array.from({length:30},(_,i)=>
-      project([x+radius*Math.cos(tau*i/30),y+radius*Math.sin(tau*i/30),z])),ink);
-    ring(r,'#a3815d');ring(r*.83,'#ebc89c');ring(r*.59,center);
-  }
   // CFET cutaway. The upper nFET and lower pFET each have three horizontal
   // Si nanosheets. The gate metal encloses a thin insulator around each one.
   // Dimensions are illustrative, especially the sheet spacing and oxide.
@@ -200,7 +195,7 @@
           j%3===0?'#d1b999':'#a1b0aa',.006);
       }
     }
-    // Memory banks, local routing channels and the peripheral pad ring.
+    // Memory banks and local routing channels.
     for(let i=0;i<3;i++) for(let j=0;j<2;j++) {
       const x=.27+j*.42,y=-.74+i*.49;
       shape(g,lift(rect(x,y,.385,.44),.014),i%2?'#1c4069':'#233f67','#9eb3bc',.009);
@@ -211,97 +206,80 @@
       const a=.151+k*.013;
       line(g,[[a,-.80,.018],[a,.69,.018],[a+.075,.765,.018],[1.12,.765,.018]],k%2?'#9fa790':'#ccae8b',.0065);
     }
-    for(let i=0;i<21;i++) for(const sign of [-1,1]) {
-      const x=-1.15+i*.115;
-      shape(g,lift(rect(x-.032,sign*.92-.039,.064,.078),.022),'#dec394','#736e63',.006);
-    }
-    for(let i=0;i<13;i++) for(const sign of [-1,1]) {
-      const y=-.73+i*.122;
-      shape(g,lift(rect(sign*1.30-.037,y-.029,.074,.058),.022),'#c7b293','#736e63',.005);
-    }
+    // Seal ring at the die edge. The die connects through hybrid-bond pads underneath, not wire bonds.
+    for(const r of [0,.022]) shape(g,lift(inset(-1.39+r,-1.00+r,2.78-2*r,2.00-2*r,.045),.017),null,r?'#8f8a7c':'#c9ae84',.008);
     // This cut window is exactly the registered child cell's floor area.
     shape(g,lift(inset(cellX-1.23*cellScale,cellY-1.10*cellScale,2.46*cellScale,2.20*cellScale,.005),chipFace),'#476577','#d6b47f',.007);
   }
-  function pcb(g) {
-    const board=inset(-1.87,-1.16,3.74,2.32,.15);
-    solid(g,board,0,-.105,metal(g,'#0a2636','#0b4b57','#032b3b'),'#283b44','#23454a','#6e9d94');
-    // Thin dielectric and inner copper visible at the board edge.
-    for(const z of [-.026,-.065]) line(g,[[-1.72,1.16,z],[1.72,1.16,z]],'#ac9471',.009);
-    shape(g,lift(inset(-1.81,-1.10,3.62,2.20,.13),.002),null,'#76988a',.009);
-    const cx=chipX,cy=chipY;
-    const leaf=(route,width=.013)=>{
-      const lifted=route.map(([x,y])=>[x,y,.007]);line(g,lifted,'#234c4f',width+.007);
-      line(g,lifted,'#368b90',width);
-    };
-    // Fan-outs begin at the solder feet. Outer routing changes layers at plated vias.
-    for(const sign of [-1,1]) {
-      for(let i=0;i<12;i++) {
-        const x=cx+(i-5.5)*.082, start=cy+sign*.595;
-        const offset=(i-5.5)*.032, endX=x+offset;
-        const y1=start+sign*(.045+.017*Math.abs(i-5.5));
-        const y2=y1+sign*Math.abs(offset),endY=cy+sign*(.93+.035*(i%3));
-        leaf([[x,start],[x,y1],[endX,y2],[endX,endY]]);
-        hole(g,endX,endY,.025,.009,'#20363d');
-      }
-      for(let i=0;i<10;i++) {
-        const y=cy+(i-4.5)*.082, x0=cx+sign*.72;
-        const offset=(i-4.5)*.044, x1=x0+sign*(.06+.019*Math.abs(i-4.5));
-        const x2=x1+sign*Math.abs(offset), endX=cx+sign*(1.17+.065*(i%3));
-        leaf([[x0,y],[x1,y],[x2,y+offset],[endX,y+offset]]);
-        hole(g,endX,y+offset,.025,.009,'#18333a');
-      }
+  // Chiplet package, after current AMD and Intel parts. The logic die above and an I/O die are
+  // hybrid-bonded onto one base die. It sits on a silicon interposer between four HBM stacks.
+  // Micro-bumps join the interposer to the organic substrate; solder balls under the substrate
+  // meet the board, which is not shown. Thicknesses are exaggerated.
+  const baseTop=chipZ-.12*chipScale, interposerTop=.08, bumpTop=.018;
+  const interposer=inset(-1.42,-.58,2.86,1.08,.03);
+  const baseDie=inset(-.70,-.42,1.42,.76,.02);
+  const hbmSites={back:[[.90,-.43],[.90,-.01]],front:[[-1.30,-.43],[-1.30,-.01]]};
+  function hbmStack(g,[x,y]) {
+    // Eight DRAM dies on a base die, joined by through-silicon vias.
+    const outline=inset(x,y,.42,.36,.012), layers=9, step=(chipZ-bumpTop-.062)/layers;
+    for(let k=0;k<layers;k++) {
+      const z0=interposerTop+k*step, top=k===layers-1;
+      solid(g,outline,z0+step,z0,top?metal(g,'#26354b','#5f7595','#223046'):'#3a4c66',
+        k%2?'#465a77':'#34465f',k%2?'#566c8b':'#3f526e',top?'#9fb4cf':'#6f84a2');
     }
-    // Exposed connector fingers, mounting holes, passives and their solder lands.
-    for(let i=0;i<13;i++) {
-      const y=-.72+i*.112;
-      shape(g,lift(inset(1.52,y,.31,.070,.016),.011),'#ffbf76','#a0835e',.008);
-      const end=1.28+(i%3)*.045;leaf([[1.52,y+.035],[end+.06,y+.035],[end,y+.095]]);
-      hole(g,end,y+.095,.019,.009,'#18333a');
-    }
-    for(const [x,y] of [[-1.60,-.89],[-1.60,.89],[1.49,-.91],[1.49,.91]]) hole(g,x,y,.105,.008,'#0b1720');
-    for(const [x,y] of [[-1.01,-.83],[-1.19,-.83],[-1.37,-.83],[-1.08,.78],[-1.27,.78],[.81,-.83],[1.04,-.83],[.76,.66],[1,.72],[1.18,.72]]) {
-      for(const k of [-1,1]) shape(g,lift(rect(x-.052,y+k*.108-.036,.104,.072),.012),'#d4ba92');
-      solid(g,inset(x-.049,y-.116,.098,.232,.014),.073,.014,'#a69379','#726454','#817463','#bfae95');
-      for(const k of [-1,1]) solid(g,rect(x-.052,y+k*.088-.03,.104,.06),.077,.013,'#cad0c8','#888f8d','#9baba7','#c4c9c0');
-    }
-    const outline=inset(cx-.63,cy-.49,1.26,.98,.09);
-    // Each gull-wing lead meets its own PCB land and a bond finger inside the cutaway.
-    for(const sign of [-1,1]) {
-      for(let i=0;i<12;i++) {
-        const x=cx+(i-5.5)*.082;
-        shape(g,lift(rect(x-.025,cy+sign*.587-.06,.05,.12),.012),'#d5bda0');
-        line(g,[[x,cy+sign*.46,.145],[x,cy+sign*.505,.145],[x,cy+sign*.555,.030],[x,cy+sign*.624,.030]],'#b7bec2',.033);
-      }
-      for(let i=0;i<10;i++) {
-        const y=cy+(i-4.5)*.082;
-        shape(g,lift(rect(cx+sign*.714-.055,y-.025,.11,.05),.012),'#d5bda0');
-        line(g,[[cx+sign*.605,y,.146],[cx+sign*.643,y,.146],[cx+sign*.693,y,.030],[cx+sign*.753,y,.030]],'#bdc5c5',.033);
-      }
-    }
-    solid(g,outline,.17,.064,metal(g,'#29303b','#47505a','#293440'),'#202c37','#26313c','#62717a');
-    shape(g,lift(inset(cx-.546,cy-.412,1.092,.824,.04),.174),'#746f67','#a59c8d',.008);
+    const z=chipZ+.001;
+    shape(g,lift(inset(x+.035,y+.035,.35,.29,.01),z),null,'#7d93b3',.005);
+    for(let i=0;i<4;i++) line(g,[[x+.07+i*.093,y+.07,z],[x+.07+i*.093,y+.29,z]],'#51698c',.006);
   }
-  function wireBonds(g) {
-    const cx=chipX,cy=chipY;
-    const wire=(a,b)=>{
-      shape(g,lift(rect(b[0]-.014,b[1]-.014,.028,.028),b[2]),'#ffd184');
-      const p0=project(a),p1=project(b);
-      const cp=project([mix(a[0],b[0],.52),mix(a[1],b[1],.52),.31]);
-      g.beginPath();g.moveTo(...p0);g.quadraticCurveTo(...cp,...p1);
-      g.strokeStyle='#e1b987';g.lineWidth=.006;g.stroke();
+  function ioDie(g) {
+    const x=.30,y=chipY-1.04*chipScale,w=.36,h=2.08*chipScale;
+    solid(g,inset(x,y,w,h,.012),chipZ,baseTop,metal(g,'#132a4c','#2a5590','#162c50'),'#263143','#45536a','#a9b9cb');
+    const z=chipZ+.001;
+    // SerDes lanes on the outer edge and the fabric that reaches the logic die.
+    for(let i=0;i<9;i++) shape(g,lift(rect(x+w-.075,y+.04+i*.064,.05,.04),z),'#4d7db3','#86b6e2',.003);
+    for(let i=0;i<4;i++) for(let j=0;j<6;j++)
+      shape(g,lift(rect(x+.025+i*.062,y+.05+j*.09,.048,.07),z),(i+j)%3?'#2c5385':'#3a659c');
+    for(let k=0;k<6;k++) line(g,[[x+.01,y+.08+k*.09,z],[x+.27,y+.08+k*.09,z]],'#7fb2d6',.004);
+  }
+  function capacitor(g,x,y) {
+    // A die-side decoupling capacitor with two metal terminals.
+    solid(g,rect(x-.035,y-.06,.07,.12),.05,0,'#9a8b74','#6f6353','#7d705f','#b9a98f');
+    for(const k of [-1,1]) solid(g,rect(x-.036,y+k*.045-.016,.072,.032),.054,0,'#cfd4cd','#8d9491','#a0aca8','#c7ccc3');
+  }
+  function chipletPackage(g) {
+    const substrate=inset(-1.87,-1.16,3.74,2.32,.06);
+    // Solder balls peek out under the two near edges.
+    const ball=(x,y)=>{
+      const [u,v]=project([x,y,-.128]);
+      g.beginPath();g.arc(u,v,.034,0,tau);g.fillStyle='#b9c2cb';g.fill();
+      g.strokeStyle='#59636e';g.lineWidth=.004;g.stroke();
     };
-    for(const sign of [-1,1]) {
-      for(let i=0;i<12;i++) {
-        const padIndex=[0,2,4,6,8,9,11,12,14,16,18,20][i];
-        const x=cx+(-1.15+padIndex*.115)*chipScale;
-        wire([x,cy+sign*.92*chipScale,chipZ+.022*chipScale],[cx+(i-5.5)*.082,cy+sign*.391,.181]);
-      }
-      for(let i=0;i<10;i++) {
-        const padIndex=[0,1,3,4,5,7,8,9,11,12][i];
-        const y=cy+(-.73+padIndex*.122)*chipScale;
-        wire([cx+sign*1.30*chipScale,y,chipZ+.022*chipScale],[cx+sign*.525,cy+(i-4.5)*.082,.181]);
-      }
+    for(let i=0;i<29;i++) ball(-1.76+i*.126,1.125);
+    for(let i=0;i<18;i++) ball(-1.85,-1.05+i*.126);
+    solid(g,substrate,0,-.105,metal(g,'#123338','#1d5156','#0f2c32'),'#22393e','#294a4f','#5e8e88');
+    // Build-up layers of the substrate, seen at its edge.
+    for(const z of [-.028,-.056,-.084]) line(g,[[-1.80,1.16,z],[1.80,1.16,z]],'#a48f6c',.006);
+    shape(g,lift(inset(-1.80,-1.09,3.60,2.18,.05),.002),null,'#6f9890',.007);
+    for(let i=0;i<13;i++) capacitor(g,-1.22+i*.205,-.86);
+    for(let i=0;i<5;i++) capacitor(g,1.66,-.62+i*.27);
+    for(let i=0;i<5;i++) capacitor(g,-1.66,-.62+i*.27);
+    for(let i=0;i<13;i++) capacitor(g,-1.22+i*.205,.80);
+    // Micro-bumps under the near edges of the interposer.
+    for(let i=0;i<46;i++) shape(g,lift(rect(-1.38+i*.061,.47,.024,.024),.009),'#d8c6a0');
+    for(let i=0;i<17;i++) shape(g,lift(rect(-1.41,-.55+i*.061,.024,.024),.009),'#d8c6a0');
+    solid(g,interposer,interposerTop,bumpTop,metal(g,'#2a3b55','#5a7396','#2a3a54'),'#2b3b52','#34465f','#94a8c2');
+    // Wide, short links between each HBM stack and the base die.
+    for(const [x,y] of [...hbmSites.back,...hbmSites.front]) {
+      const from=x>0 ? x : x+.42, to=x>0 ? .72 : -.70;
+      for(let k=0;k<7;k++) line(g,[[from,y+.04+k*.047,interposerTop+.001],[to,y+.04+k*.047,interposerTop+.001]],'#c9a56f',.005);
     }
+    for(const site of hbmSites.back) hbmStack(g,site);
+    solid(g,baseDie,baseTop,interposerTop+.012,metal(g,'#1c3150','#41648f','#1d3252'),'#26364d','#31445f','#a3b8d0');
+    ioDie(g);
+  }
+  // Drawn after the logic die, because these stacks stand in front of it.
+  function packageFront(g) {
+    for(const site of hbmSites.front) hbmStack(g,site);
   }
 
   // Diamond cubic, in quarter-cell coordinates. Each nearest-neighbour bond
@@ -373,18 +351,18 @@
 
   // The camera stays registered to the chosen lattice site, upper nanosheet and cell.
   // Each cutaway expands its smaller features for legibility.
-  const board={id:'pcb',label:'Board · wire-bonded package',origin:[0,0,0],unit:1,width:4.65,paint:pcb};
+  const chipPackage={id:'package',label:'Chiplet package',origin:[0,0,0],unit:1,width:4.65,paint:chipletPackage};
   function child(parent,id,label,position,unit,width,paint) {
     return {id,label,unit:parent.unit*unit,width,paint,
       origin:position.map((v,k)=>parent.origin[k]+v*parent.unit)};
   }
-  const die=child(board,'chip','Die · logic and memory',[chipX,chipY,chipZ],chipScale,3.83,siliconDie);
+  const die=child(chipPackage,'chip','Die · logic and memory',[chipX,chipY,chipZ],chipScale,3.83,siliconDie);
   const cell=child(die,'cmos','CFET inverter',[cellX,cellY,chipFace+.54*cellScale],cellScale,3.19,inverter);
   const transistor=child(cell,'device','CFET · stacked nanosheets',[0,0,0],deviceScale,3.21,cfet);
   const atom=child(transistor,'atom','Silicon · four nearest neighbors',[-.55,.14,tier],.018,4.58,atomArt);
-  const stages=[atom,transistor,cell,die,board];
+  const stages=[atom,transistor,cell,die,chipPackage];
 
-  // The zoom loops on its own: hold on the atom, pull back to the board, hold, zoom back in.
+  // The zoom loops on its own: hold on the atom, pull back to the package, hold, zoom back in.
   // With reduced motion it rests on the CFET.
   const duration=23000,holdIn=1500,holdOut=3000,cycle=holdIn+duration+holdOut+duration,still=.25;
   function positionAt(t) {
@@ -431,10 +409,10 @@
       paint(screen);
       screen.restore();
     }
-    const showBoard=smooth(3.08,3.58,level),showCell=smooth(1.09,1.75,level)*(1-smooth(3,3.38,level));
-    layer(board,showBoard);
+    const showPackage=smooth(3.08,3.58,level),showCell=smooth(1.09,1.75,level)*(1-smooth(3,3.38,level));
+    layer(chipPackage,showPackage);
     layer(die,smooth(2.13,2.56,level));
-    layer(board,showBoard,wireBonds);
+    layer(chipPackage,showPackage,packageFront);
     layer(cell,showCell);
     layer(transistor,showCell,g=>wiring(g,false));
     layer(transistor,smooth(.27,.82,level)*(1-smooth(3,3.38,level)));

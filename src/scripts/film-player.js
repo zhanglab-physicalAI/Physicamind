@@ -1,21 +1,19 @@
 import { url } from '../lib/url';
 
-// Each scene has a matching still for reduced motion or unseekable media.
+// The home film loops on its first part: silicon crystal, wafer and chip layout. The file runs on
+// into a leaded package, wire bonding, a probe station and a circuit board, which the site does not
+// show (see AGENTS.md, current IC technology). Each scene has a still for reduced motion.
 (() => {
   "use strict";
   const video = document.querySelector("#ambient");
   const still = document.querySelector("#process-still");
   const hero = video.closest(".hero");
-  // The film still supports direct scene links, including reduced-motion stills.
+  const end = 14.3;   // seconds: the last frame of the chip layout
+  const fade = .6;    // seconds of fade at each end of the loop
   const scenes = [
     { name: "crystal", start: 0, still: 0 },
     { name: "wafer", start: 5, still: 7 },
-    { name: "layout", start: 11, still: 12 },
-    { name: "assembly", start: 14.4, still: 15 },
-    { name: "bonding", start: 18, still: 19 },
-    { name: "station", start: 22.4, still: 23 },
-    { name: "test", start: 25.6, still: 27 },
-    { name: "pcb", start: 29.4, still: 35 }
+    { name: "layout", start: 11, still: 12 }
   ];
   let visible = true, request = 0, active = scenes[0];
 
@@ -24,11 +22,15 @@ import { url } from '../lib/url';
     active = scene;
     hero.dataset.scene = scene.name;
   }
-  // Switch framing at the film cuts without updating the DOM between them.
+  // Each frame: frame the current scene, fade near the loop ends and jump back at the end.
   function track() {
-    if (!video.seeking && !video.hidden) {
-      select(scenes.findLast(scene => scene.start <= video.currentTime) || scenes[0]);
+    const time = video.currentTime;
+    if (time >= end) {
+      video.currentTime = 0;
+    } else if (!video.seeking && !video.hidden) {
+      select(scenes.findLast(scene => scene.start <= time) || scenes[0]);
     }
+    video.style.opacity = Math.max(0, Math.min(1, time / fade, (end - time) / fade)).toFixed(3);
     if (!video.paused) request = requestAnimationFrame(track);
   }
   function poster(scene) {
@@ -68,12 +70,12 @@ import { url } from '../lib/url';
     track();
   });
   video.addEventListener("pause", () => cancelAnimationFrame(request));
+  // Also loop when frames are throttled and track() runs late.
+  video.addEventListener("timeupdate", () => { if (video.currentTime >= end) video.currentTime = 0; });
   video.addEventListener("error", () => poster(active));
 
   function selectLinkedChapter() {
-    const hash = location.hash.slice(1).toLowerCase();
-    const aliases = { die: "assembly", package: "assembly", testing: "test" };
-    const scene = scenes.find(item => item.name === (aliases[hash] || hash));
+    const scene = scenes.find(item => item.name === location.hash.slice(1).toLowerCase());
     if (!scene) return;
     if (!mayPlay() || !video.readyState || !canSeek(scene.start)) {
       // Keep a non-seekable film on its linked still without pausing other pages.
@@ -88,7 +90,7 @@ import { url } from '../lib/url';
   window.addEventListener("hashchange", selectLinkedChapter);
   selectLinkedChapter();
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(video.parentElement);
-  window.addEventListener("motionchange",sync);
-  document.addEventListener("visibilitychange",sync);
+  window.addEventListener("motionchange", sync);
+  document.addEventListener("visibilitychange", sync);
   sync();
 })();

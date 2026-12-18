@@ -36,13 +36,14 @@ Scripts in `src/scripts/`:
 | Every page | `navigation.js`, `motion.js` |
 | Home | `film-player.js` (process film and stills) |
 | About | `tabs.js`, `instruments.js` (feedback loop) |
-| Technology | `architecture-zoom.js` (silicon to PCB), `instruments.js` (four capability figures) |
+| Technology | `architecture-zoom.js` (silicon atom to chiplet package), `instruments.js` (four capability figures) |
 | Careers | `cv-form.js`, `careers-art.js` (ring resonator) |
 | Contact | `contact-art.js` |
 
 Every animation plays and loops on its own, with no controls, captions, legends or labels: the
 pictures explain themselves. With reduced motion turned on, each one shows a still frame.
-The homepage film and its scene stills are in `public/assets/process*`.
+The homepage film and its scene stills are in `public/assets/process*`. The site plays the film from
+the silicon crystal to the chip layout (0 to 14.3 s) and loops; the rest of the file is not shown.
 
 ## Before the official launch
 
