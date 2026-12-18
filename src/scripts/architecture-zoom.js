@@ -4,8 +4,7 @@
   const figure = document.getElementById('architecture-figure');
   const canvas = document.getElementById('architecture-zoom');
   const screen = canvas?.getContext('2d');
-  if (!screen || !figure || !gate) return;
-  const inputs = gate.querySelectorAll('[data-input]');
+  if (!screen || !figure) return;
 
   const tau = 2 * Math.PI;
   const mix = (a, b, t) => a + (b - a) * t;
@@ -423,19 +422,6 @@
   function paused() {
     return document.documentElement.dataset.motion==='paused' || (!document.documentElement.dataset.motion && reduce.matches);
   }
-  function updateControls() {
-    const inspecting=manualInput!==null;
-    inspect.hidden=slider.hidden=replay.hidden=label.hidden=inspecting;
-    gate.hidden=output.hidden=!inspecting;
-    if(inspecting) {
-      inputs.forEach(button=>button.setAttribute('aria-pressed',String((button.dataset.input==='1')===manualInput)));
-      output.textContent=manualInput ? 'Output 0 · Upper nMOS on (GND)' : 'Output 1 · Lower pMOS on (VDD)';
-    }
-    resume.disabled=position>=1;
-    resume.dataset.playing=String(playing);
-    resume.title=resume.disabled ? 'Zoom complete' : playing ? 'Pause zoom' : 'Resume zoom';
-    resume.setAttribute('aria-label',resume.title);
-  }
   function frame(now) {
     raf=0;
     if(!visible || document.hidden || paused()) {previous=0;return;}
@@ -461,5 +447,5 @@
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh();}).observe(canvas);
   reduce.addEventListener('change',refresh);document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pageshow',refresh);
-  updateControls();
+  window.addEventListener('motionchange',refresh);
 })();

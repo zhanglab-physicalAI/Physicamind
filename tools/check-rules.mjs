@@ -39,6 +39,28 @@ const noText = 'Rule 1: animations have no text, legends, captions or labels';
 find(noText, /\b(fillText|strokeText)\s*\(/g, scripts);
 find(noText, /<figcaption\b|<legend\b/g, ['.astro']);
 find(noText, /createElement\(\s*['"`](figcaption|legend)['"`]/g, scripts);
+// A figure holds only the picture: canvas, video, image, or SVG shapes without text.
+const pictureTags = /^(canvas|video|img|picture|source|svg|g|path|rect|circle|ellipse|line|polyline|polygon|defs|lineargradient|radialgradient|stop|use|clippath|mask)$/i;
+for (const file of files) {
+  if (extname(file.path) !== '.astro') continue;
+  for (const figure of file.text.matchAll(/<figure\b[^>]*>([\s\S]*?)<\/figure>/g)) {
+    const inner = figure[1], offset = figure.index + figure[0].indexOf(inner);
+    for (const tag of inner.matchAll(/<([a-z][\w-]*)\b[^>]*>/gi)) {
+      if (!pictureTags.test(tag[1])) failures.push({ rule: noText, where: `${file.path}:${lineOf(file.text, offset + tag.index)}`, found: `<${tag[1]}> inside a figure` });
+    }
+    const words = inner.replace(/<[^>]*>/g, '').trim();
+    if (words) failures.push({ rule: noText, where: `${file.path}:${lineOf(file.text, offset)}`, found: `text inside a figure: ${words}` });
+  }
+}
+// Animation scripts draw pictures only: they write no text into the page and add no elements.
+// The form, navigation and tab scripts are the page's own interface and may.
+const interfaceScripts = ['src/scripts/cv-form.js', 'src/scripts/navigation.js', 'src/scripts/tabs.js'];
+for (const file of files) {
+  if (!file.path.startsWith('src/scripts/') || interfaceScripts.includes(file.path)) continue;
+  for (const match of file.text.matchAll(/\.(textContent|innerText|innerHTML|outerHTML)\s*=[^=]|insertAdjacent(HTML|Text|Element)\s*\(|\.(append|prepend|before|after|appendChild|insertBefore|replaceWith)\s*\(|createElement\(\s*['"`](?!canvas['"`])\w+/g)) {
+    failures.push({ rule: noText, where: `${file.path}:${lineOf(file.text, match.index)}`, found: match[0] });
+  }
+}
 
 // 2. No controls on animations, and no pause/play button anywhere.
 const noControls = 'Rule 2: animations have no controls (progress bar, slider, replay, pause/play, state buttons)';

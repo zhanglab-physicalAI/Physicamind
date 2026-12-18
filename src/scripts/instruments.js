@@ -268,43 +268,6 @@
   }
 
 
-  // The comparison and moving chip share the same routes and fixed pins.
-  const comparison = document.getElementById('route-comparison');
-  if (comparison) {
-    const toggle = document.getElementById('compare-routes');
-    const shorter = document.getElementById('shorter');
-    const coords = i => routeTrials[i].map(([x,y])=>[108+x*44,108+y*44].join(',')).join(' ');
-    comparison.querySelector('.route-line').setAttribute('points',coords(0));
-    comparison.querySelector('.route-ghost').setAttribute('points',coords(0));
-    let revision = 1;
-    function compare() {
-      const length = routeTrials[revision].length-1;
-      comparison.querySelector('.route-pair > :last-child strong').textContent=length+' steps';
-      comparison.querySelector('#route-result').textContent=(routeTrials[0].length-1-length)+' steps saved';
-      shorter.textContent=revision===1 ? 'Remove last detour' : 'Restore one detour';
-      const line=comparison.querySelector('.route-pair > :last-child .route-line');
-      line.setAttribute('points',coords(revision));
-      if (!comparison.hidden && document.documentElement.dataset.motion==='playing')
-        line.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,easing:'ease-out'});
-    }
-    function setView(open) {
-      comparison.hidden = !open;
-      document.querySelector('.loop-view').hidden = open;
-      document.querySelector('.loop-key').hidden = open;
-      toggle.textContent = open ? 'Back to loop' : 'Compare routes';
-      toggle.setAttribute('aria-expanded',String(open));
-      if (open) compare();
-    }
-    shorter.addEventListener('click',()=>{ revision=revision===1 ? 2 : 1; compare(); });
-    toggle.addEventListener('click',()=>{
-      setView(comparison.hidden);
-      document.getElementById('routing').scrollIntoView({block:'nearest',behavior:'instant'});
-      if (comparison.hidden && location.hash==='#routing') history.replaceState(null,'',location.href.split('#')[0]);
-    });
-    window.addEventListener('hashchange',()=>setView(location.hash==='#routing'));
-    setView(location.hash==='#routing');
-  }
-
   // Overdamped relaxation in U = (x² − 1)² + y², in normalized units.
   // The two trials lie on y = 0, the front section of the plotted surface.
   let energyMap;
@@ -482,16 +445,8 @@
     area: plateLength * (totalOpening + 2 * count * channelDepth)
   }));
 
-  let fixedPlate = null, visiblePlate = -1;
-  const plates = document.querySelector('.plate-choices');
-  const plateButtons = Array.from(document.querySelectorAll('[data-channels]'));
-  const cyclePlates = document.getElementById('cycle-plates');
   function coldPlate(ctx, w, h, time) {
-    const stage = fixedPlate ?? Math.floor(time / 4) % plateDesigns.length, age = time % 4;
-    if (visiblePlate!==stage) {
-      visiblePlate=stage;
-      plateButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===stage)));
-    }
+    const stage = Math.floor(time / 4) % plateDesigns.length, age = time % 4;
     const { count, gap, fin } = plateDesigns[stage];
     const wide = w / h > 1.25;
     const scale = Math.min(w / 4.30, h / (wide ? 3.54 : 4.24));
@@ -571,7 +526,7 @@
       };
       stroke(ctx,Array.from({length:121},(_,j)=>at(j/120)),'#8eeaff76',line);
       ctx.save();
-      ctx.globalAlpha = fixedPlate===null ? Math.min(1, age/.25, (4-age)/.25) : 1;
+      ctx.globalAlpha = Math.min(1, age/.25, (4-age)/.25);
       for (let j=0; j<3; j++) {
         const tip = (.29*age + .137*i + j/3) % 1;
         const trail = Array.from({length:9},(_,k)=>at(Math.max(0,tip-(8-k)*.006)));
@@ -625,9 +580,6 @@
     return trials;
   }
   const trials = thermalTrials();
-  const predict = document.getElementById('predict');
-  const challenge = document.querySelector('.prediction');
-  let guessIndex = null, currentTrial = 0;
   function thermal(ctx, w, h, time) {
     // One normalized cycle per trial. The settling interval is omitted.
     const t = time % (trials.length * 3.6 + 1.8);
@@ -696,11 +648,7 @@
 
   const entries=[];
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const localMotion = document.querySelector('.instrument .motion-control');
-  let localPause = null;
   const isPaused=()=>{
-    if (guessIndex!==null) return true;
-    if (localPause!==null) return localPause;
     const setting=document.documentElement.dataset.motion;
     return setting ? setting==='paused' : reduced.matches;
   };
@@ -723,12 +671,6 @@
     raf=requestAnimationFrame(frame);
   }
   function update() {
-    if (localMotion) {
-      const stopped=isPaused();
-      localMotion.dataset.playing=String(!stopped);
-      localMotion.title=stopped ? 'Play this example' : 'Pause this example';
-      localMotion.setAttribute('aria-label',localMotion.title);
-    }
     if(raf) cancelAnimationFrame(raf);
     raf=0; last=0;
     entries.filter(e=>e.visible).forEach(draw);
@@ -759,14 +701,6 @@
     const index=details.findIndex(detail=>detail.open);
     if(index<0 || !descriptions[index]) return;
     if(mode!==index) {
-      guessIndex=null;
-      challenge.hidden=true;
-      localMotion.hidden=false;
-      predict.hidden=index!==3;
-      predict.textContent='Predict';
-      plates.hidden=cyclePlates.hidden=index!==2;
-      fixedPlate=null;
-      cyclePlates.setAttribute('aria-pressed','true');
       showingStill=isPaused();
       selectedAt=time-(showingStill ? stillAge[index] : 0);
       mode=index;
@@ -788,82 +722,7 @@
     });
     detail.addEventListener('toggle',syncMode);
   });
-  function resumeExample() {
-    if (showingStill && !isPaused()) {
-      selectedAt=time;
-      showingStill=false;
-    }
-    update();
-  }
   if (techEntry) {
-    localMotion.addEventListener('click',()=>{
-      localPause=!isPaused();
-      resumeExample();
-    });
-    plateButtons.forEach((button,i)=>{
-      const {area,count}=plateDesigns[i];
-      button.querySelector('strong').textContent=area.toFixed(1)+' mm²';
-      button.setAttribute('aria-label',count+' channels, '+area.toFixed(1)+' square millimeters of wetted copper');
-      button.addEventListener('click',()=>{
-        fixedPlate=i;
-        cyclePlates.setAttribute('aria-pressed','false');
-        draw(techEntry);
-      });
-    });
-    cyclePlates.addEventListener('click',()=>{
-      if (fixedPlate!==null) {
-        selectedAt=time-fixedPlate*4;
-        fixedPlate=null;
-      }
-      showingStill=false;
-      localPause=false;
-      cyclePlates.setAttribute('aria-pressed','true');
-      update();
-    });
-
-    const prompt=challenge.querySelector('p');
-    const choices=challenge.querySelector('.prediction-choices');
-    const next=challenge.querySelector('#next-trial');
-    function ask(index) {
-      guessIndex=index;
-      const {degrees,done}=trials[index];
-      prompt.textContent=done ? 'On target at '+Math.round(degrees)+'°. The search took '+(index+1)+' trials.'
-        : 'Lag is '+Math.round(degrees)+'°. Which way should the frequency change to reach 45°?';
-      choices.hidden=done;
-      next.hidden=!done;
-      next.textContent=done ? 'Try again' : 'Next trial';
-      update();
-    }
-    predict.addEventListener('click',()=>{
-      const entering = guessIndex===null;
-      challenge.hidden=!entering;
-      localMotion.hidden=entering;
-      predict.textContent=entering ? 'Watch' : 'Predict';
-      if (entering) {
-        ask(trials[currentTrial].done ? 0 : currentTrial);
-        techEntry.canvas.closest('figure').scrollIntoView({block:'nearest',behavior:'instant'});
-        choices.querySelector('button').focus({preventScroll:true});
-      }
-      else {
-        selectedAt=time-guessIndex*3.6;
-        showingStill=false;
-        guessIndex=null;
-        localPause=false;
-        update();
-      }
-    });
-    choices.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
-      const lower=trials[guessIndex].degrees>45;
-      const right=(button.value==='lower')===lower;
-      prompt.textContent=(right?'Correct. ':'The model goes the other way. ')+(lower?'Lower frequency reduces lag.':'Higher frequency increases lag.');
-      choices.hidden=true;
-      next.hidden=false;
-      next.focus({preventScroll:true});
-    }));
-    next.addEventListener('click',()=>{
-      ask((guessIndex+1)%trials.length);
-      if (!choices.hidden) choices.querySelector('button').focus({preventScroll:true});
-    });
     openLinkedExample();
     window.addEventListener('hashchange',openLinkedExample);
   }
@@ -872,7 +731,10 @@
   reduced.addEventListener('change',update);
   document.addEventListener('visibilitychange',update);
   window.addEventListener('motionchange',()=>{
-    localPause=null;
-    resumeExample();
+    if (showingStill && !isPaused()) {
+      selectedAt=time;
+      showingStill=false;
+    }
+    update();
   });
 })();

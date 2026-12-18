@@ -110,7 +110,7 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 }
 /* The Technology figure that stays beside its list fits between the header and footer. */
 @media (min-height: 560px) and (min-width: 701px) {
-  .instrument { justify-self: end; width: min(100%, max(19rem, (100svh - var(--header-height) - var(--footer-height) - 7.5rem) * var(--ratio))); }
+  .instrument { justify-self: end; width: min(100%, (100svh - var(--header-height) - var(--footer-height) - 3.75rem) * var(--ratio)); }
 }
 
 @media (max-width: 960px) {
@@ -155,9 +155,11 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
   .hero { height: auto; min-height: 100svh; padding-top: 4.375rem; }
   .hero-film { min-height: 45svh; }
   .hero-film video, .hero-film img { object-position: 50% 52%; }
-  .hero-copy { grid-template-columns: 1fr 2.5625rem; align-items: center; gap: .75rem; padding-bottom: max(5.6svh, env(safe-area-inset-bottom)); }
-  .hero h1 { font-size: min(8vw, calc((100vw - 6.0625rem) / 10.4), 4.25rem); }
-  .home-next { width: 2.5625rem; height: 2.5625rem; }
+  /* Portrait: the link sits under the title instead of being squeezed beside it. */
+  .hero-copy { grid-template-columns: 1fr; justify-items: start; row-gap: clamp(1rem, 2.4svh, 1.75rem); padding-bottom: max(5.6svh, env(safe-area-inset-bottom)); }
+  .hero h1 { font-size: min(8vw, calc((100vw - 3.5rem) / 10.4), 4.25rem); }
+  .home-next { font-size: clamp(.9375rem, 2.2vw, 1.25rem); gap: .875rem; }
+  .home-next span { width: 2.5625rem; height: 2.5625rem; }
 }
 @media (max-width: 700px) {
   [data-page="index"] .header-inner { min-height: 4.1875rem; }
@@ -202,7 +204,7 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 #architecture-zoom { display: block; width: 100%; height: clamp(20rem, min(51vw, 100svh - var(--header-height) - var(--footer-height) - 11.2vw - 2.75rem), 40rem); }
 
 .tech-console { display: grid; grid-template: "capabilities instrument" / .86fr 1.15fr; align-items: start; column-gap: 6vw; margin-top: clamp(3rem, 6vw, 6.25rem); }
-  .instrument { --ratio: 1.13; grid-area: instrument; position: sticky; top: calc(var(--header-height) + 1.875rem); aspect-ratio: var(--ratio); border-color: #29354e; background: radial-gradient(ellipse at 50% 48%, #102142, #080f21 86%); }
+.instrument { --ratio: 1.13; grid-area: instrument; position: sticky; top: calc(var(--header-height) + 1.875rem); aspect-ratio: var(--ratio); border-color: #29354e; background: radial-gradient(ellipse at 50% 48%, #102142, #080f21 86%); }
 .capabilities { grid-area: capabilities; border-top: 1px solid #394354; }
 .capabilities details { border-bottom: 1px solid #394354; }
 .capabilities summary { display: flex; align-items: center; justify-content: space-between; gap: .875rem; padding: 1.0625rem 0; color: #bfc7d4; font-size: clamp(1.25rem, 1.62vw, 1.8125rem); line-height: 1.15; letter-spacing: -.04em; list-style: none; cursor: pointer; }
@@ -220,7 +222,7 @@ details[open] .expand-icon::after { transform: none; }
 
 @media (max-width: 960px) {
   .tech-console { grid-template-columns: .95fr 1.02fr; column-gap: 4vw; }
-  .instrument { --ratio: 1.05; }
+  .instrument { --ratio: .98; }
 }
 @media (max-width: 700px) {
   .technology-section { padding-top: 2.625rem; }
@@ -231,42 +233,11 @@ details[open] .expand-icon::after { transform: none; }
   .tech-prose h2 { margin-bottom: 1rem; }
 }
 
-.architecture-controls { gap: clamp(.5rem, 1.2vw, 1rem); font-size: .875rem; }
-.architecture-controls :focus-visible { outline-offset: 2px; }
-#architecture-position { height: 2.5rem; }
-#architecture-inspect, #architecture-resume, #architecture-gate button {
-  min-height: 2.5rem;
-  padding: 0 .875rem;
-  border: 1px solid #53637b;
-  border-radius: 2rem;
-  color: #dfeaf9;
-}
-#architecture-inspect:hover, #architecture-resume:enabled:hover, #architecture-gate button:hover { background: #233651; color: white; }
-#architecture-resume:disabled { opacity: .45; cursor: default; }
-#architecture-gate { display: flex; align-items: center; gap: .5rem; }
-#architecture-gate button, #architecture-resume, #architecture-replay { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; }
-#architecture-gate button[aria-pressed="true"] { background: #c7ddf9; color: #081120; }
-#architecture-resume span, #architecture-resume[data-playing="true"] path:last-child,
-#architecture-resume[data-playing="false"] path:first-child { display: none; }
-#architecture-gate:not([hidden]) ~ #architecture-resume { width: auto; padding-inline: .875rem; }
-#architecture-gate:not([hidden]) ~ #architecture-resume span { display: block; }
-#architecture-gate:not([hidden]) ~ #architecture-resume svg { display: none; }
-@media (max-width: 760px) {
-  #architecture-figure { --controls-height: 5.5rem; grid-template: "scene" "caption" "controls" / minmax(0, 1fr); }
-  #architecture-label { padding: .625rem .5rem .375rem; font-size: .75rem; text-align: center; }
-  .architecture-controls { justify-content: space-between; gap: .5rem; min-height: 0; padding: .125rem .625rem .625rem; font-size: .8125rem; }
-  #architecture-inspect, #architecture-gate:not([hidden]) ~ #architecture-resume { padding-inline: .625rem; }
-  #architecture-position { flex: 1; min-width: 0; width: auto; }
-}
 @media (max-width: 700px) and (max-height: 640px) {
   .technology-section { padding-top: 1.25rem; }
   .architecture-heading { margin-bottom: 1rem; }
   .architecture-heading h1 { font-size: 2.25rem; }
   .architecture-heading > .chapter { margin-bottom: .625rem; }
-}
-@media (max-width: 359px) {
-  .architecture-controls, #architecture-gate { gap: .375rem; }
-  #architecture-inspect, #architecture-gate:not([hidden]) ~ #architecture-resume { padding-inline: .5rem; }
 }
 
 /* ---------- Careers ---------- */
@@ -302,35 +273,18 @@ details[open] .expand-icon::after { transform: none; }
   .careers-grid { gap: 1.75rem; }
 }
 
-/* Selected disciplines */
+/* Title and text beside the picture; on phones the picture sits between them. */
 .careers-grid { grid-template-areas: "title art" "copy art"; row-gap: 1.625rem; }
 .careers-grid .page-heading { grid-area: title; align-self: end; }
 .careers-grid h1 { margin-bottom: 0; }
 .careers-body { grid-area: copy; align-self: start; }
 .careers-art { grid-area: art; }
-.careers-scene { position: relative; }
-.careers-scene button {
-  position: absolute; min-height: 2.75rem; padding: 0 .375rem; color: var(--accent, var(--muted));
-  font-size: clamp(.8125rem,1.14vw,1.125rem); font-weight: 500; letter-spacing: -.015em;
-}
-.careers-scene [data-layer="1"] { top: 0; left: 0; --accent: #a7bcff; }
-.careers-scene [data-layer="0"] { top: 0; right: 0; --accent: #78eaff; }
-.careers-scene [data-layer="-1"] { bottom: 0; left: 0; --accent: #ffca92; }
-.careers-scene [data-layer="all"] { bottom: 0; right: 0; }
-.careers-scene [aria-pressed="true"], .careers-scene button:hover { text-decoration: underline; text-underline-offset: .35em; }
-.careers-scene [aria-pressed="true"] { text-decoration-thickness: 2px; }
-.careers-art figcaption { border-top: 1px solid var(--rule); margin-top: .625rem; padding-top: .875rem; }
-#careers-question { font-size: clamp(1rem,1.25vw,1.3125rem); line-height: 1.4; letter-spacing: -.02em; min-height: 2.8em; }
-.careers-apply { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0; font-size: .9375rem; color: #a9c3ff; }
-.careers-apply:hover { color: white; }
-.careers-apply .icon { width: 1rem; height: 1rem; }
 .cv-dialog .form-note a { text-decoration: underline; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .careers-section { padding-top: 1.5rem; }
   .careers-grid { grid-template-areas: "title" "art" "copy"; row-gap: 1.125rem; }
   .careers-grid h1 { max-width: none; font-size: clamp(2.25rem,9vw,3.25rem); }
   .careers-grid .chapter { margin-bottom: .875rem; }
-  .careers-art figcaption { margin-top: .25rem; padding-top: .75rem; }
 }
 
 /* ---------- Contact ---------- */

@@ -6,15 +6,7 @@ import { url } from '../lib/url';
 
 // Without an address in site.config.ts, the form checks the input but sends nothing.
 const action = siteConfig.careersFormAction || undefined;
-const overview = 'Choose a discipline to explore the design of a silicon ring resonator.';
-const disciplines = [
-  { layer: 1, name: 'AI research', question: 'Which ring radius should a model try next to reach a target wavelength?' },
-  { layer: 0, name: 'Physics', question: 'How much light enters the ring as the gap to the waveguide narrows?' },
-  { layer: -1, name: 'Chip engineering', question: 'Can we fabricate the same ring-to-waveguide gap across a wafer?' },
-  { layer: null, name: 'All layers', question: overview },
-];
-const email = (discipline = '') => 'mailto:' + siteConfig.contactEmail + '?subject=' +
-  encodeURIComponent('Careers at Physicamind' + (discipline ? ' — ' + discipline : ''));
+const email = () => 'mailto:' + siteConfig.contactEmail + '?subject=' + encodeURIComponent('Careers at Physicamind');
 ---
 <BaseLayout page="careers" title="Careers" description="Physicamind. Build What Does Not Yet Exist."
   next={{ href: url('contact'), label: 'Contact' }}>
@@ -24,23 +16,8 @@ const email = (discipline = '') => 'mailto:' + siteConfig.contactEmail + '?subje
         <div class="chapter">Careers</div>
         <h1 id="careers-title">Build What Does Not Yet Exist.</h1>
       </div>
-      <figure class="careers-art">
-        <div class="careers-scene" role="group" aria-label="Explore the silicon ring resonator by discipline">
-          <canvas id="careers-art" role="img" aria-label="Three views of a silicon ring resonator. AI researchers explore ring geometries, physicists model light circulating in the ring and chip engineers lay out the die."></canvas>
-          {disciplines.map(({layer, name, question}) => (
-            <button type="button" data-layer={layer ?? 'all'} data-question={question}
-              data-email={email(layer === null ? '' : name)} aria-pressed={layer === null ? 'true' : 'false'}
-              aria-controls="careers-art careers-question">{name}</button>
-          ))}
-        </div>
-        <figcaption>
-          <p id="careers-question" role="status">{overview}</p>
-          {action ? (
-            <button class="careers-apply" type="button" aria-haspopup="dialog">Open application <Icon name="arrow-up-right" /></button>
-          ) : (
-            <a class="careers-apply" href={email()}>Email your CV <Icon name="arrow-up-right" /></a>
-          )}
-        </figcaption>
+      <figure class="careers-art" aria-label="Three views of one silicon ring resonator. AI researchers explore ring geometries, physicists model light circulating in the ring and chip engineers lay out the die. The views come together into one chip and separate again.">
+        <canvas id="careers-art" aria-hidden="true"></canvas>
       </figure>
       <div class="careers-copy careers-body prose">
         <p>We are bringing together exceptional minds in artificial intelligence, physics, and semiconductor engineering to reinvent the physical foundations of computing.</p>
@@ -60,7 +37,6 @@ const email = (discipline = '') => 'mailto:' + siteConfig.contactEmail + '?subje
       <>This form is a local preview. To get in touch, email your CV to <a href={email()}>{siteConfig.contactEmail}</a>.</>
     )}</p>
     <form method="post" enctype="multipart/form-data" action={action}>
-      {action && <input type="hidden" name="discipline" disabled />}
       <label for="candidate-name">Name</label>
       <input id="candidate-name" name="name" type="text" autocomplete="name" required maxlength="150" pattern=".*\S.*" title="Enter your name.">
       <label for="candidate-email">Email</label>

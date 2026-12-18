@@ -16,7 +16,9 @@ coding tools alike. Claude Code reads it through `CLAUDE.md`.
 
 1. **They explain themselves.** No legends, captions, labels, titles, questions, numbers or readouts,
    neither drawn in the canvas (`fillText`, `strokeText`) nor placed under or over it
-   (`<figcaption>`, text elements). Describe each figure for screen readers in its `aria-label`.
+   (`<figcaption>`, text elements). A `<figure>` holds only the picture: a canvas, video, image or
+   SVG shapes without text. Scripts that draw animations write no text into the page and add no
+   elements. Describe each figure for screen readers in its `aria-label`.
 2. **No controls.** No progress bar, slider, replay button, pause/play button, or buttons that switch
    between states (such as Initial / Optimized). That includes a site-wide pause button in the header.
 3. **They play and loop by themselves.** Each animation starts on its own and repeats forever. A zoom
