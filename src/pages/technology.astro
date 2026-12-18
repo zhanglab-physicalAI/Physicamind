@@ -33,53 +33,12 @@ const capabilities = [
         <div class="chapter">Technology</div>
         <h1>From Atoms to Architecture</h1>
       </div>
-      <figure id="architecture-figure" aria-label="From silicon bonds to a CFET with three red nMOS nanosheets above three blue pMOS nanosheets. A shared gate selects which transistor drives the inverter output. The highlight shows the conducting path. The view pulls back to a die and a wire-bonded package on a board. Dimensions are exaggerated.">
+      <figure id="architecture-figure" aria-label="From silicon bonds to a CFET with three red nMOS nanosheets above three blue pMOS nanosheets. A shared gate selects which transistor drives the inverter output. The view pulls back to the logic die, hybrid-bonded with an I/O die onto a base die that sits on a silicon interposer between four stacks of high-bandwidth memory, then zooms back in. Dimensions are exaggerated.">
         <canvas id="architecture-zoom" aria-hidden="true"></canvas>
-        <div class="architecture-controls">
-          <button id="architecture-inspect" type="button" aria-controls="architecture-gate">Inspect inverter</button>
-          <div id="architecture-gate" role="group" aria-label="Inverter input" hidden>
-            Input
-            <button type="button" data-input="0" aria-label="Input 0" aria-pressed="true">0</button>
-            <button type="button" data-input="1" aria-label="Input 1" aria-pressed="false">1</button>
-          </div>
-          <input id="architecture-position" type="range" min="0" max="1000" value="0" aria-label="Explore the zoom from atom to circuit board">
-          <button id="architecture-resume" type="button" aria-label="Pause zoom" title="Pause zoom">
-            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4v12M14 4v12"/><path d="M5 3l11 7-11 7Z"/></svg>
-            <span>Resume zoom</span>
-          </button>
-          <button id="architecture-replay" type="button" aria-label="Replay zoom" title="Replay zoom">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .6 6.5M4 4v6h6"/></svg>
-          </button>
-        </div>
-        <figcaption id="architecture-label">
-          <span>Silicon · four nearest neighbors</span>
-          <output id="architecture-output" aria-live="polite" hidden></output>
-        </figcaption>
       </figure>
       <div class="tech-console">
-        <figure class="figure instrument">
-          <div class="instrument-screen">
-            <canvas id="capability-art" role="img" aria-label="Two-state energy model"></canvas>
-            <div class="plate-choices" role="group" aria-label="Compare channels at fixed total flow area" hidden>
-              {[3, 6, 9].map(n => <button type="button" data-channels={n}>{n} channels<strong></strong></button>)}
-            </div>
-          </div>
-          <div class="prediction" hidden>
-            <p role="status"></p>
-            <div class="prediction-choices">
-              <button type="button" value="lower">Lower</button>
-              <button type="button" value="higher">Higher</button>
-            </div>
-            <button type="button" id="next-trial" hidden>Next trial</button>
-          </div>
-          <figcaption>
-            <span id="instrument-label">Two-state energy model</span>
-            <button type="button" id="cycle-plates" hidden>Auto</button>
-            <button type="button" id="predict" hidden>Predict</button>
-            <button type="button" class="motion-control" aria-label="Pause this example">
-              <svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M6 4v12M14 4v12"/><path d="M5 3l11 7-11 7Z"/></svg>
-            </button>
-          </figcaption>
+        <figure class="figure instrument" aria-label="Animated scientific illustration of Physicamind’s four capabilities">
+          <canvas id="capability-art" aria-hidden="true"></canvas>
         </figure>
         <div class="capabilities">
           {capabilities.map(({ id, title, body }, i) => (

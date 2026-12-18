@@ -265,16 +265,6 @@
     silicon();
     strand(0,count/2);
     ctx.restore();
-
-    // Report the same path that just entered the grid. Count edges, not nodes.
-    const route = (Math.floor(clock+.62)+2)%routeTrials.length;
-    ctx.save();
-    ctx.textAlign='center';
-    ctx.font='500 '+Math.max(10,Math.min(16,w*.028))+'px "Helvetica Neue", Arial';
-    ctx.fillStyle='#c3d5ed';
-    const steps = routeTrials[route].length-1;
-    ctx.fillText(route ? '12 → '+steps+' grid steps' : 'Initial route  ·  12 grid steps',w*.5,h*.105);
-    ctx.restore();
   }
 
 
@@ -321,7 +311,7 @@
   function landscape(ctx, w, h, time) {
     const project = (x, y) => {
       const energy = (x*x - 1)**2 + y*y, perspective = 1 / (1 + .30*y);
-      return [w*(.5 + .285*x*perspective), h*(.64 - (.2*energy + .14*y)*perspective)];
+      return [w*(.5 + .285*x*perspective), h*(.74 - (.2*energy + .14*y)*perspective)];
     };
     const section = y => Array.from({length:121}, (_, i) => project(i/40-1.5, y));
     const line = Math.max(.8, w/580);
@@ -331,10 +321,10 @@
       const map = energyMap.getContext('2d');
       map.scale(energyMap.width / w, energyMap.height / h);
       map.fillStyle = '#091223'; map.fillRect(0,0,w,h);
-      glow(map,w*.5,h*.36,w*.64,h*.59,'#1c3d69','#14295400');
-      const under = map.createLinearGradient(0,h*.42,0,h*.65);
+      glow(map,w*.5,h*.46,w*.64,h*.59,'#1c3d69','#14295400');
+      const under = map.createLinearGradient(0,h*.52,0,h*.75);
       under.addColorStop(0,'#467ec656'); under.addColorStop(1,'#6facff00');
-      face(map,section(0).concat([[.9275*w,.65*h],[.0725*w,.65*h]]),under,under,.5);
+      face(map,section(0).concat([[.9275*w,.75*h],[.0725*w,.75*h]]),under,under,.5);
       // Draw from back to front. The mesh and the trajectories use the same axes.
       let back = section(1);
       for (let j=29; j>=0; j--) {
@@ -353,7 +343,7 @@
       map.setLineDash([line*3,line*5]);
       stroke(map,[project(-1,0),project(1,0)],'#aac7e492',line);
       map.setLineDash([]);
-      const c = w*.5, y1 = h*.46, y2 = h*.63;
+      const c = w*.5, y1 = h*.56, y2 = h*.73;
       stroke(map,[[c,y1],[c,y2]],'#b8d6f8',line);
       for (const [y,d] of [[y1,1],[y2,-1]]) {
         stroke(map,[[c-4*line,y+5*d*line],[c,y],[c+4*line,y+5*d*line]],'#b8d6f8',line);
@@ -362,32 +352,18 @@
         const [cx,cy] = project(sign,0);
         const color = sign < 0 ? '#7ce6ff' : '#ffc083';
         glow(map,cx,cy,w*.18,h*.13,color+'2b',color+'00');
-        stroke(map,[[cx,cy+9*line],[cx,h*.73]],color+'90',line);
         dot(map,cx,cy,4*line,color);
         dot(map,cx,cy,2.5*line,'#102037');
       }
     }
     ctx.save();
     ctx.drawImage(energyMap,0,0,w,h);
-    ctx.textAlign='center'; ctx.textBaseline='middle';
-    const font = Math.max(11,w*.026);
-    ctx.font = '500 '+ font +'px "Helvetica Neue",sans-serif';
-    ctx.fillStyle = '#effaff';
     const phase = time % 8, delta = .055;
-    ctx.fillText('Energy barrier',w*.5,h*.709);
-    ctx.font = '500 '+ Math.max(11.5,w*.034) +'px "Helvetica Neue",sans-serif';
-    const question = phase < 4.2;
-    ctx.globalAlpha = Math.min(1, .55+Math.abs(phase-4.2)*2, .55+2*Math.min(phase,8-phase));
-    ctx.fillText(question ? 'Will both trials reach the same state?' : 'Two stable states can encode one bit.',w*.5,h*.085);
-    ctx.globalAlpha = 1;
-    ctx.font = '500 '+ font +'px "Helvetica Neue",sans-serif';
 
     // Exact solution of dx/dt = -4x(x²-1). Never start at the unstable fixed point.
     const x = 1 / Math.sqrt(1 + (1 / (delta*delta) - 1)*Math.exp(-8*phase*.26));
     for (const sign of [-1,1]) {
       const color = sign < 0 ? '#7ce6ff' : '#ffc083';
-      ctx.fillStyle=color;
-      ctx.fillText(sign < 0 ? 'State 0' : 'State 1',project(sign,0)[0],h*.775);
       const trial = Array.from({length:51},(_,i)=>project(sign*mix(delta,x,i/50),0));
       const [tx,ty] = trial.at(-1);
       ctx.save(); ctx.globalAlpha = Math.min(1,(8-phase)/.7);
@@ -492,16 +468,6 @@
       glow(ctx,...point,unit*14,unit*14,color+'ce',color+'00');
       dot(ctx,...point,3.2*unit,'#fff');
     }
-
-    const font = Math.max(10.5,Math.min(15,w*.028));
-    ctx.font='500 '+font+'px "Helvetica Neue", sans-serif';
-    ctx.textBaseline='middle';
-    for (const [x,color,title] of [[.055,amber,'Predicted edge'],[.55,cyan,'Fixed edge']]) {
-      const y=h*.093;
-      ctx.setLineDash(color===amber ? [4,3] : []);
-      stroke(ctx,[[w*x,y],[w*x+1.9*font,y]],color,2);
-      ctx.fillStyle=color;ctx.fillText(title,w*x+2.5*font,y);
-    }
     ctx.restore();
   }
 
@@ -530,8 +496,7 @@
     const wide = w / h > 1.25;
     const scale = Math.min(w / 4.30, h / (wide ? 3.54 : 4.24));
     const line = Math.max(.65, scale * .007);
-    const font = Math.max(10, w * .026);
-    const yCenter = h * .39;
+    const yCenter = h * .5;
     const az = wide ? .19 : .318, elevation = wide ? .61 : .79;
     const p = (x, y, z = 0) => [
       w * .50 + (cos(az)*x + sin(az)*y) * scale,
@@ -539,7 +504,7 @@
     ];
     const polygon = (points, z) => points.map(([x,y]) => p(x,y,z));
     function brushed(...stops) {
-      const gradient = ctx.createLinearGradient(w*.16,h*.57,w*.83,h*.21);
+      const gradient = ctx.createLinearGradient(w*.16,h*.68,w*.83,h*.32);
       stops.forEach((color,i) => gradient.addColorStop(i/(stops.length-1),color));
       return gradient;
     }
@@ -560,12 +525,7 @@
 
     ctx.save();
     ctx.fillStyle = '#081225'; ctx.fillRect(0,0,w,h);
-    glow(ctx,w*.48,h*.38,w*.6,h*.57,'#1a355c','#0b1a3000');
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '500 ' + Math.max(11.5, w*.034) + 'px "Helvetica Neue", sans-serif';
-    ctx.fillStyle = '#effaff';
-    ctx.fillText('Wetted copper at fixed flow area',w*.5,h*.085);
+    glow(ctx,w*.48,h*.49,w*.6,h*.57,'#1a355c','#0b1a3000');
 
     const frame = perimeter(1.59,.86,.174,.088), opening = perimeter(1.46,.69,.105,.026);
     const copper = brushed('#99512f','#ffbb82','#bd6b46','#ec9764','#ffe0b5','#cc8152','#93502e');
@@ -644,14 +604,6 @@
       face(ctx,ring(.038,12),'#a4acb1','#314558',line*.5);
       face(ctx,ring(.022,6),'#0d1d35','#25314c',line*.5);
     }
-    for(const [sign,label] of [[-1,'Inlet'],[1,'Outlet']]) {
-      const [x,y] = p(sign*1.78,0,.055), labelY = y-sign*.43*scale;
-      stroke(ctx,[[x,y],[x,labelY+sign*font*.78]],'#aedfeae0',line);
-      dot(ctx,x,y,line*1.8,'#d9fbff');
-      ctx.font = '500 ' + Math.max(9,font*.86) + 'px "Helvetica Neue", sans-serif';
-      ctx.fillStyle = '#d8eafb';
-      ctx.fillText(label,x,labelY);
-    }
     ctx.restore();
   }
 
@@ -679,26 +631,18 @@
   function thermal(ctx, w, h, time) {
     // One normalized cycle per trial. The settling interval is omitted.
     const t = time % (trials.length * 3.6 + 1.8);
-    const index = guessIndex ?? Math.min(Math.floor(t / 3.6), trials.length - 1);
-    currentTrial = index;
-    const { f, lag, degrees, done } = trials[index];
-    const progress = guessIndex===null ? Math.min(1, (t / 3.6 - index) * 1.38) : 1;
+    const index = Math.min(Math.floor(t / 3.6), trials.length - 1);
+    const { lag } = trials[index];
+    const progress = Math.min(1, (t / 3.6 - index) * 1.38);
     const phase = (progress - .25) * tau;
     const wave = (x, angle) => Math.exp(-lag*x) * cos(angle - lag*x);
-    const amber = '#ffba7b', cyan = '#7ee8ff', white = '#e4efff';
+    const amber = '#ffba7b', cyan = '#7ee8ff';
     const left = w*.085, right = w-left, width = right-left;
-    const radius = h*.046, rod = h*.30, probe = left+width/3;
-    const font = Math.max(10,Math.min(w*.028,17));
-    function text(str,x,y,color,align='left',size=font) {
-      ctx.fillStyle=color; ctx.textAlign=align; ctx.textBaseline='middle';
-      ctx.font='500 '+size+'px "Helvetica Neue", sans-serif';
-      ctx.fillText(str,x,y);
-    }
+    const radius = h*.046, rod = h*.36, probe = left+width/3;
+    const mark = Math.max(10,Math.min(w*.028,17));
     ctx.save();
     ctx.fillStyle='#071021';ctx.fillRect(0,0,w,h);
-    glow(ctx,w*.43,h*.28,w*.68,h*.46,'#1c3c64','#12254d00');
-    text('Target lag   45° ± 2°',left,.082*h,white,'left',font*1.1);
-    text('Trial '+(index+1)+' / '+trials.length,right,.082*h,'#adbedb','right');
+    glow(ctx,w*.43,h*.34,w*.68,h*.46,'#1c3c64','#12254d00');
     const temp=ctx.createLinearGradient(left,0,right,0);
     for (let i=0;i<=90;i++) {
       const v=wave(3*i/90,phase);
@@ -719,12 +663,10 @@
       ctx.lineWidth=w*.0045;ctx.strokeStyle=amber;ctx.stroke();
     }
     const y=rod-radius;
-    stroke(ctx,[[probe,y],[probe,y-h*.026],[probe+w*.035,.18*h],[probe+w*.06,.18*h]],cyan,1.3);
-    dot(ctx,probe,y,font*.24,cyan);
-    text('Probe at 1 mm',probe+w*.071,h*.18,cyan);
-    text('Drive',left,h*.18,amber);
+    stroke(ctx,[[probe,y],[probe,y-h*.09]],cyan,1.3);
+    dot(ctx,probe,y,mark*.24,cyan);
 
-    const mid=h*.55, amp=h*.121, peakX=left+width*.25, sensorX=peakX+width*lag/tau;
+    const mid=h*.62, amp=h*.121, peakX=left+width*.25, sensorX=peakX+width*lag/tau;
     for (const a of [-1,0,1]) stroke(ctx,[[left,mid+amp*a],[right,mid+amp*a]],'#95b2dc42',1);
     ctx.fillStyle='#9abfff1c';ctx.fillRect(peakX,mid-amp,sensorX-peakX,2*amp);
     for(const x of [peakX,sensorX])stroke(ctx,[[x,mid-amp],[x,mid+amp]],'#aec3df8a',.9);
@@ -732,19 +674,13 @@
       const point = u=>[left+width*u,mid-amp*wave(depth,(u-.25)*tau)];
       const points=Array.from({length:151},(_,i)=>point(i/150));
       stroke(ctx,points,ink+'5c',1.4);
-      stroke(ctx,points.slice(0,1+Math.floor(150*progress)).concat([point(progress)]),ink,font*.135);
-      dot(ctx,...point(progress),font*.23,ink);
-      if(progress>.58)dot(ctx,...point(.25+depth*lag/tau),font*.22,ink);
+      stroke(ctx,points.slice(0,1+Math.floor(150*progress)).concat([point(progress)]),ink,mark*.135);
+      dot(ctx,...point(progress),mark*.23,ink);
+      if(progress>.58)dot(ctx,...point(.25+depth*lag/tau),mark*.22,ink);
     }
-    const answer=progress>.68;
-    text(Number(f.toFixed(4))+' Hz',left,.787*h,amber,'left',font*1.1);
-    text(answer ? Math.round(degrees)+'° lag' : 'Sampling…',guessIndex===null?w*.472:right,.787*h,cyan,guessIndex===null?'center':'right',font*1.05);
-    const verdict = done ? 'On target' : (degrees>45 ? 'Lower frequency' : 'Raise frequency');
-    if(answer && guessIndex===null)text(verdict,right,.787*h,done?'#8bf3ce':white,'right',Math.min(font*.96,w*.033));
     ctx.restore();
   }
 
-  const captions = ['Two-state energy model','Membrane · enforcing a fixed edge','Cold plate · fixed flow area','Thermal diffusion · simulated trials'];
   const descriptions = [
     'In a model of a bit, two trials start on opposite sides of an energy barrier and relax into states zero and one. The arcs trace each trial’s energy.',
     'The dashed prediction lifts off the frame. Enforcing a fixed edge keeps the blue membrane attached while its interior vibrates.',
@@ -817,12 +753,11 @@
   }
   if(!entries.length) return;
   const details=Array.from(document.querySelectorAll('.capabilities details'));
-  const label=document.getElementById('instrument-label');
   const techEntry=entries.find(entry=>entry.paint===instrument);
   function syncMode() {
     if(!techEntry) return;
     const index=details.findIndex(detail=>detail.open);
-    if(index<0 || !captions[index]) return;
+    if(index<0 || !descriptions[index]) return;
     if(mode!==index) {
       guessIndex=null;
       challenge.hidden=true;
@@ -836,9 +771,8 @@
       selectedAt=time-(showingStill ? stillAge[index] : 0);
       mode=index;
     }
-    if(label) label.textContent=captions[index];
-    techEntry.canvas.setAttribute('aria-label',descriptions[mode]);
-    update();
+    techEntry.canvas.closest('figure')?.setAttribute('aria-label',descriptions[mode]);
+    draw(techEntry);
   }
   function openLinkedExample() {
     const target = details.find(detail=>detail.id===location.hash.slice(1));

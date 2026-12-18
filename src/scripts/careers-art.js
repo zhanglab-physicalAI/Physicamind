@@ -176,7 +176,6 @@
     // for the candidate rings, optical coupling or the finished layout.
     const t=focus===null ? time%12 : focus===1 ? 1.3 : 4;
     const aligned=ease((t-5.2)/2.25)*(1-ease((t-9.65)/2.35));
-    const reveal=1-ease(aligned*3.9);
     const yaw=-.52+.13*sin(t*tau/12), tilt=.43+.28*aligned;
     const scale=1+.46*aligned, spacing=148*(1-aligned);
     const anchor=-12*aligned;
@@ -224,19 +223,7 @@
       ctx.fill(face); stroke(face,'#7acfff94',1.2);
     });
     ctx.restore();
-    plane(0,light,true);
-
-    // Match the three visible button anchors at every canvas size.
-    for (const [z,ink] of [[1,'#a7bcff'],[0,'#78eaff'],[-1,'#ffca92']]) {
-      const sign=z===0 ? 1 : -1;
-      const [u,v]=local(121*sign,55*sign,z);
-      const x=sign*(width/2-8)/k, y=(z===-1 ? 1 : -1)*(height/2-40)/k;
-      ctx.save(); ctx.globalAlpha=reveal*opacity(z);
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,v);ctx.lineTo(u,v);
-      ctx.lineWidth=(focus===z ? 1.6 : .85)/k;
-      ctx.strokeStyle=focus===z ? ink : ink+'96';ctx.stroke();
-      point(u,v,2.4/k,ink); ctx.restore();
-    }
+    plane(0,light);
   }
 
   let width=0,height=0,dpr=1,visible=false,previous=0,frame=0;

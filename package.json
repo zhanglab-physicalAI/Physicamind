@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "check": "node tools/check-rules.mjs",
+    "prebuild": "node tools/check-rules.mjs",
     "build": "astro build",
     "preview": "astro preview"
   },
