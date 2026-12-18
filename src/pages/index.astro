@@ -5,13 +5,13 @@ import { url } from '../lib/url';
 ---
 <BaseLayout page="index" description="Physicamind. Build Superintelligence to Accelerate Computing.">
   <section class="hero" aria-labelledby="hero-heading" data-scene="crystal">
-    <div class="hero-film" role="img" aria-label="From a silicon crystal, patterned wafer and chip layout to die placement and wire bonding. Two probe tips contact an on-chip diode. The package fades to reveal its PCB footprint and routing.">
+    <div class="hero-film" role="img" aria-label="From a silicon crystal, patterned wafer and a shorter route between two pins in a chip layout to die placement and wire bonding. Two probe tips contact an on-chip diode. The package fades to reveal its PCB footprint and routing.">
       <video id="ambient" poster={url('assets/process-0.webp')} muted loop playsinline preload="none" tabindex="-1" disablepictureinpicture data-src={url('assets/process.mp4')}></video>
       <img id="process-still" src={url('assets/process-0.webp')} alt="" hidden>
     </div>
     <div class="hero-copy shell">
       <h1 id="hero-heading"><span>Build Superintelligence</span> <span>to Accelerate Computing</span></h1>
-      <a class="home-next" href={url('about')} aria-label="Continue to About" title="Continue to About"><Icon name="arrow-right" /></a>
+      <a class="home-next" href={url('about#routing')}>How AI improves chips <span><Icon name="arrow-right" /></span></a>
     </div>
   </section>
   <script>import '../scripts/film-player.js';</script>

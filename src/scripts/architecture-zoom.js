@@ -3,11 +3,16 @@
 
   const figure = document.getElementById('architecture-figure');
   const canvas = document.getElementById('architecture-zoom');
-  const label = document.getElementById('architecture-label');
+  const label = document.querySelector('#architecture-label span');
+  const inspect = document.getElementById('architecture-inspect');
+  const gate = document.getElementById('architecture-gate');
+  const output = document.getElementById('architecture-output');
+  const resume = document.getElementById('architecture-resume');
   const slider = document.getElementById('architecture-position');
   const replay = document.getElementById('architecture-replay');
   const screen = canvas?.getContext('2d');
-  if (!screen || !figure) return;
+  if (!screen || !figure || !gate) return;
+  const inputs = gate.querySelectorAll('[data-input]');
 
   const tau = 2 * Math.PI;
   const mix = (a, b, t) => a + (b - a) * t;
@@ -387,16 +392,16 @@
   const atom=child(transistor,'atom','Silicon · four nearest neighbors',[-.55,.14,tier],.018,4.58,atomArt);
   const stages=[atom,transistor,cell,die,board];
 
-  let width=0,height=0,dpr=1,position=0,visible=false,playing=true,raf=0,previous=0;
+  let width=0,height=0,dpr=1,position=0,visible=false,raf=0,previous=0;
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
   const duration=23000;
-  let lastText='';
+  let playing=!paused(),manualInput=null,lastText='';
   function render() {
     if(!width || !height) return;
     // Hold on each view long enough to see the channel and the two logic states.
     const raw=position*4,from=Math.min(3,Math.floor(raw)),t=smooth(.24,.80,raw-from);
     const level=from+t,nearest=Math.round(level),compact=width<570;
-    high=position<.49 || position>.55;
+    high=manualInput ?? (position<.49 || position>.55);
     const angle=.31+.11*Math.sin(tau*position-.9)
       +.19*Math.sin(tau*(position-.26)*2.5)*(1-smooth(.40,.60,position));
     cos=Math.cos(angle);sin=Math.sin(angle);
@@ -450,7 +455,7 @@
     ];
     if(note>.05) {
       screen.save();screen.globalAlpha=note;
-      screen.font=(compact?11:14)+'px ui-monospace, SFMono-Regular, Consolas, monospace';
+      screen.font=(compact?12:14)+'px ui-monospace, SFMono-Regular, Consolas, monospace';
       screen.textBaseline='middle';
       for(const [relative,title,fx,fy,ink] of labels[nearest]) {
         const [u,v]=project(relative.map((q,k)=>stage.origin[k]+q*stage.unit));
@@ -479,19 +484,33 @@
   function paused() {
     return document.documentElement.dataset.motion==='paused' || (!document.documentElement.dataset.motion && reduce.matches);
   }
+  function updateControls() {
+    const inspecting=manualInput!==null;
+    inspect.hidden=slider.hidden=replay.hidden=label.hidden=inspecting;
+    gate.hidden=output.hidden=!inspecting;
+    if(inspecting) {
+      inputs.forEach(button=>button.setAttribute('aria-pressed',String((button.dataset.input==='1')===manualInput)));
+      output.textContent=manualInput ? 'Output 0 · Upper nMOS on (GND)' : 'Output 1 · Lower pMOS on (VDD)';
+    }
+    resume.disabled=position>=1;
+    resume.dataset.playing=String(playing);
+    resume.title=resume.disabled ? 'Zoom complete' : playing ? 'Pause zoom' : 'Resume zoom';
+    resume.setAttribute('aria-label',resume.title);
+  }
   function frame(now) {
     raf=0;
-    if(!visible || document.hidden || paused() || !playing || position>=1) {previous=0;return;}
+    if(!visible || document.hidden || !playing || position>=1) {previous=0;return;}
     if(previous) position=Math.min(1,position+Math.min(100,now-previous)/duration);
     previous=now;render();
-    if(position<1) raf=requestAnimationFrame(frame);else previous=0;
+    if(position<1) raf=requestAnimationFrame(frame);
+    else {playing=false;previous=0;updateControls();}
   }
   function refresh() {
     if(raf) cancelAnimationFrame(raf);
     raf=0;previous=0;
     if(visible && !document.hidden) {
       render();
-      if(playing && !paused() && position<1) raf=requestAnimationFrame(frame);
+      if(playing && position<1) raf=requestAnimationFrame(frame);
     }
   }
   new ResizeObserver(([entry])=>{
@@ -500,9 +519,35 @@
     canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));refresh();
   }).observe(canvas);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh();}).observe(canvas);
-  slider?.addEventListener('input',()=>{playing=false;position=clamp(Number(slider.value)/1000);refresh();});
-  replay?.addEventListener('click',()=>{position=0;playing=true;refresh();});
-  reduce.addEventListener('change',refresh);document.addEventListener('visibilitychange',refresh);
+  function setPlayback(play,at=position) {
+    position=at;
+    playing=play && position<1;
+    updateControls();
+    refresh();
+  }
+  inspect.addEventListener('click',()=>{
+    manualInput=false;
+    setPlayback(false,.5);
+    inputs[0].focus({preventScroll:true});
+  });
+  inputs.forEach(button=>button.addEventListener('click',()=>{
+    manualInput=button.dataset.input==='1';
+    updateControls();
+    render();
+  }));
+  resume.addEventListener('click',()=>{
+    manualInput=null;
+    setPlayback(!playing);
+  });
+  slider.addEventListener('input',()=>setPlayback(false,clamp(Number(slider.value)/1000)));
+  replay.addEventListener('click',()=>setPlayback(true,0));
+  // Site play/pause takes over local playback, but never clears a held logic state.
+  function syncMotion() {
+    if(manualInput===null) setPlayback(!paused());
+  }
+  reduce.addEventListener('change',syncMotion);
+  window.addEventListener('motionchange',syncMotion);
+  document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pageshow',refresh);
-  window.addEventListener('motionchange',refresh);
+  updateControls();
 })();

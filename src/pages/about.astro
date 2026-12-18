@@ -12,9 +12,40 @@ import { url } from '../lib/url';
           <h1>Who We Are</h1>
           <p class="lead">We are a team of MIT and Carnegie Mellon PhDs, scientists, and engineers with deep expertise in artificial intelligence, semiconductor physics, and integrated circuits. We share a common ambition to advance the physical substrate of computing through artificial intelligence.</p>
         </div>
-        <figure class="figure feedback-figure" aria-label="A braided loop carries proposals from a neural network to a chip. Each returned hop count helps shorten a route across the same grid from twelve steps to ten to eight.">
-          <canvas id="feedback-art" aria-hidden="true"></canvas>
-          <figcaption><span>AI design</span><span>Silicon feedback</span></figcaption>
+        <figure id="routing" class="figure feedback-figure">
+          <div class="loop-view">
+            <canvas id="feedback-art" role="img" aria-label="A neural network proposes a route on a chip. Feedback from the grid helps shorten it from twelve steps to ten, then eight."></canvas>
+          </div>
+          <div class="route-view" id="route-comparison" hidden>
+            <h2>One chip, two routes</h2>
+            <p>The model removes detours between two fixed pins. Each step crosses one grid edge.</p>
+            <div class="route-pair">
+              {['Original','Revised'].map((title, i) => (
+                <div>
+                  <div class="route-heading">{title}<strong>{i ? 10 : 12} steps</strong></div>
+                  <svg viewBox="0 0 216 216" aria-hidden="true">
+                    {Array.from({length:25}, (_, n) => (
+                      <g transform={`translate(${20+(n%5)*44} ${20+Math.floor(n/5)*44})`}>
+                        <rect x="-18" y="-18" width="36" height="36" rx="4" fill="#0d2039" stroke="#274160" />
+                        <circle r="2.4" fill="#466586" />
+                      </g>
+                    ))}
+                    {i === 1 && <polyline class="route-ghost" />}
+                    <polyline class="route-line" pathLength="1" />
+                    <circle cx="20" cy="196" r="7" /><circle cx="196" cy="20" r="7" />
+                  </svg>
+                </div>
+              ))}
+            </div>
+            <div class="route-actions">
+              <output id="route-result">2 steps saved</output>
+              <button type="button" id="shorter">Remove last detour</button>
+            </div>
+          </div>
+          <figcaption>
+            <div class="loop-key"><span>AI design</span><span>Silicon feedback</span></div>
+            <button type="button" id="compare-routes" aria-expanded="false" aria-controls="route-comparison">Compare routes</button>
+          </figcaption>
         </figure>
       </div>
       <div class="vision">

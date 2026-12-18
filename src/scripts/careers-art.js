@@ -166,25 +166,31 @@
     }
   }
 
-  function draw(width,height,dpr,time) {
-    if (!width || !height) return;
+  function draw(width,height,dpr,time,focus=null) {
+    if (!width || height<=62) return;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,width,height);
-    const k=Math.min(width/654,height/550);
+    const k=Math.min(width/654,(height-62)/516);
     ctx.translate(width/2,height/2); ctx.scale(k,k);
-    const t=time%12;
+    // In the selected view, hold the layers apart and choose a useful instant
+    // for the candidate rings, optical coupling or the finished layout.
+    const t=focus===null ? time%12 : focus===1 ? 1.3 : 4;
     const aligned=ease((t-5.2)/2.25)*(1-ease((t-9.65)/2.35));
     const reveal=1-ease(aligned*3.9);
     const yaw=-.52+.13*sin(t*tau/12), tilt=.43+.28*aligned;
     const scale=1+.46*aligned, spacing=148*(1-aligned);
     const anchor=-12*aligned;
+    const opacity=z => focus===null || focus===z ? 1 : .23;
     const local=(x,y,z) => [scale*(x*cos(yaw)-y*sin(yaw)),anchor-z*spacing+scale*tilt*(x*sin(yaw)+y*cos(yaw))];
-    function plane(z,render) {
+    function plane(z,render,outline=false) {
       ctx.save();
+      ctx.globalAlpha*=opacity(z);
       ctx.translate(0,anchor-z*spacing);
       ctx.scale(scale,scale*tilt);
       ctx.rotate(yaw);
       render(t);
+      if (focus===z && outline)
+        stroke(face,z===1 ? '#a7bcff' : z===0 ? '#78eaff' : '#ffca92',2/k);
       ctx.restore();
     }
 
@@ -195,7 +201,7 @@
     ctx.lineJoin='round';
     // Physical die under two explanatory overlays. The thickness is
     // extruded in screen space after rotating the die in its own plane.
-    for (let i=20;i>0;i--) {
+    for (let i=20;i>0;i-=focus!==null && focus!==-1 ? 20 : 1) {
       ctx.save(); ctx.translate(0,i);
       plane(-1,() => {
         ctx.fillStyle=i===5 || i===16 ? '#7891ba' : gradient(-152,112,152,-112,['#101e35','#33517c','#122343','#486b96']);
@@ -203,7 +209,7 @@
       });
       ctx.restore();
     }
-    plane(-1,die);
+    plane(-1,die,true);
     ctx.save();
     ctx.globalAlpha=1-aligned;
     ctx.setLineDash([2.5,6]);
@@ -212,57 +218,66 @@
       ctx.strokeStyle='#9abeff60';ctx.lineWidth=1;ctx.stroke();
     }
     ctx.setLineDash([]);
-    plane(1,proposals);
+    plane(1,proposals,true);
     plane(0,() => {
       ctx.fillStyle=gradient(-142,-110,150,110,['#3673ac24','#286b990a','#65d6ff21']);
       ctx.fill(face); stroke(face,'#7acfff94',1.2);
     });
     ctx.restore();
-    plane(0,light);
+    plane(0,light,true);
 
-    const font=Math.max(18,10.8/k);
-    function label(z,x,y,role,task,ink) {
-      const side=Math.sign(x), [u,v]=local(121*side,55*side,z);
-      ctx.save(); ctx.globalAlpha=reveal;
-      ctx.textAlign=side<0 ? 'left':'right';
-      ctx.font='500 '+font+'px "Helvetica Neue", Helvetica, sans-serif';
-      ctx.fillStyle=ink; ctx.fillText(role,x,y);
-      ctx.font='400 '+font*.9+'px "Helvetica Neue", Helvetica, sans-serif';
-      ctx.fillStyle='#cfdbf2'; ctx.fillText(task,x,y+font*1.22);
-      const start=y+(z<0 ? -font*1.45 : font*1.85);
-      ctx.beginPath();ctx.moveTo(x,start);ctx.lineTo(x,v);ctx.lineTo(u,v);
-      ctx.lineWidth=1.1;ctx.strokeStyle=ink+'96';ctx.stroke();
-      point(u,v,3,ink); ctx.restore();
-    }
-    const edge=font>21 ? 315 : 305;
-    label(1,-edge,-232,'AI researchers','Explore ring sizes','#a7bcff');
-    label(0,edge,font>21 ? -232 : -132,'Physicists','Model the light','#78eaff');
-    label(-1,-edge,font>21 ? 228 : 211,'Chip engineers','Lay out the die','#ffca92');
-    if (aligned>.72) {
-      ctx.save(); ctx.globalAlpha=ease((aligned-.72)/.28);ctx.textAlign='center';
-      ctx.fillStyle='#e5f4ff';ctx.font='500 '+Math.max(22,font)+'px "Helvetica Neue", Helvetica, sans-serif';
-      ctx.fillText('Silicon ring resonator',0,243);
-      ctx.restore();
+    // Match the three visible button anchors at every canvas size.
+    for (const [z,ink] of [[1,'#a7bcff'],[0,'#78eaff'],[-1,'#ffca92']]) {
+      const sign=z===0 ? 1 : -1;
+      const [u,v]=local(121*sign,55*sign,z);
+      const x=sign*(width/2-8)/k, y=(z===-1 ? 1 : -1)*(height/2-40)/k;
+      ctx.save(); ctx.globalAlpha=reveal*opacity(z);
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,v);ctx.lineTo(u,v);
+      ctx.lineWidth=(focus===z ? 1.6 : .85)/k;
+      ctx.strokeStyle=focus===z ? ink : ink+'96';ctx.stroke();
+      point(u,v,2.4/k,ink); ctx.restore();
     }
   }
 
   let width=0,height=0,dpr=1,visible=false,previous=0,frame=0;
+  let focus=null;
   const dialog=document.getElementById('cv-dialog');
   let time=document.documentElement.dataset.motion==='paused' ? 4.8 : 0;
   function tick(now) {
     if (!previous || now-previous>=32) {
       if (previous) time+=Math.min(now-previous,100)/1000;
       previous=now;
-      draw(width,height,dpr,time);
+      draw(width,height,dpr,time,focus);
     }
     frame=requestAnimationFrame(tick);
   }
   function sync() {
     cancelAnimationFrame(frame); previous=0;
-    draw(width,height,dpr,time);
-    if (visible && !document.hidden && !dialog.open && document.documentElement.dataset.motion==='playing')
+    draw(width,height,dpr,time,focus);
+    if (focus===null && visible && !document.hidden && !dialog.open && document.documentElement.dataset.motion==='playing')
       frame=requestAnimationFrame(tick);
   }
+  const buttons = document.querySelectorAll('.careers-scene [data-layer]');
+  const question = document.getElementById('careers-question');
+  const apply = document.querySelector('.careers-apply');
+  const discipline = dialog.querySelector('[name="discipline"]');
+  const previewEmail = dialog.querySelector('.form-note a');
+  if (discipline) apply.addEventListener('click', () => dialog.showModal());
+  for (const button of buttons) button.addEventListener('click', () => {
+    focus = button.dataset.layer === 'all' ? null : Number(button.dataset.layer);
+    for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+    question.textContent = button.dataset.question;
+    if (discipline) {
+      discipline.value = focus===null ? '' : button.textContent;
+      discipline.disabled = focus===null;
+    } else {
+      apply.href = previewEmail.href = button.dataset.email;
+    }
+    sync();
+    // On compact screens keep the question and its contact link above the sticky footer.
+    if (focus!==null) canvas.closest('figure').scrollIntoView({ block:'nearest', behavior:'instant' });
+  });
+
   new ResizeObserver(([entry])=>{
     ({width,height}=entry.contentRect);
     dpr=Math.min(2,devicePixelRatio||1);

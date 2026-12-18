@@ -79,7 +79,9 @@
     ctx.save();
     ctx.translate(w*.5,h*.46); ctx.scale(scale,scale);
     ctx.lineCap='round'; ctx.lineJoin='round';
-    const clock = (time + 3.35) / 7;
+    // Give the shortest path two more seconds before starting a new cycle.
+    const cycle = time % 23;
+    const clock = (cycle - Math.min(2, Math.max(0, cycle - 19)) + 3.35) / 7;
     const phase = clock % 1;
     const pulse = (position,spread) => Math.exp(-((Math.sin(Math.PI*(position-phase))/(Math.PI*spread))**2));
     const twist = -.125 + .060*sin(time*.54);
@@ -243,6 +245,13 @@
       const u=(clock+.62)%1;
       const hops=routeTrials[(trial+2)%3];
       const path=hops.map(([x,y])=>at(x*13,y*13,4));
+      if (hops!==routeTrials[0]) {
+        const baseline=routeTrials[0].map(([x,y])=>at(x*13,y*13,4));
+        stroke(ctx,baseline,'#0b1324cc',4.7);
+        ctx.setLineDash([2.6,3.6]);
+        stroke(ctx,baseline,'#9bcbff',2.3);
+        ctx.setLineDash([]);
+      }
       ctx.globalAlpha=Math.min(1,(1-u)*6,u*22);
       stroke(ctx,path,'#251907',5.5); stroke(ctx,path,'#ebc497',1.5);
       const d=Math.min(u*60,path.length-1.001), i=Math.floor(d);
@@ -263,10 +272,48 @@
     ctx.textAlign='center';
     ctx.font='500 '+Math.max(10,Math.min(16,w*.028))+'px "Helvetica Neue", Arial';
     ctx.fillStyle='#c3d5ed';
-    ctx.fillText('Route '+(route+1)+' of 3    ·    '+(routeTrials[route].length-1)+' steps',w*.5,h*.115);
+    const steps = routeTrials[route].length-1;
+    ctx.fillText(route ? '12 → '+steps+' grid steps' : 'Initial route  ·  12 grid steps',w*.5,h*.105);
     ctx.restore();
   }
 
+
+  // The comparison and moving chip share the same routes and fixed pins.
+  const comparison = document.getElementById('route-comparison');
+  if (comparison) {
+    const toggle = document.getElementById('compare-routes');
+    const shorter = document.getElementById('shorter');
+    const coords = i => routeTrials[i].map(([x,y])=>[108+x*44,108+y*44].join(',')).join(' ');
+    comparison.querySelector('.route-line').setAttribute('points',coords(0));
+    comparison.querySelector('.route-ghost').setAttribute('points',coords(0));
+    let revision = 1;
+    function compare() {
+      const length = routeTrials[revision].length-1;
+      comparison.querySelector('.route-pair > :last-child strong').textContent=length+' steps';
+      comparison.querySelector('#route-result').textContent=(routeTrials[0].length-1-length)+' steps saved';
+      shorter.textContent=revision===1 ? 'Remove last detour' : 'Restore one detour';
+      const line=comparison.querySelector('.route-pair > :last-child .route-line');
+      line.setAttribute('points',coords(revision));
+      if (!comparison.hidden && document.documentElement.dataset.motion==='playing')
+        line.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,easing:'ease-out'});
+    }
+    function setView(open) {
+      comparison.hidden = !open;
+      document.querySelector('.loop-view').hidden = open;
+      document.querySelector('.loop-key').hidden = open;
+      toggle.textContent = open ? 'Back to loop' : 'Compare routes';
+      toggle.setAttribute('aria-expanded',String(open));
+      if (open) compare();
+    }
+    shorter.addEventListener('click',()=>{ revision=revision===1 ? 2 : 1; compare(); });
+    toggle.addEventListener('click',()=>{
+      setView(comparison.hidden);
+      document.getElementById('routing').scrollIntoView({block:'nearest',behavior:'instant'});
+      if (comparison.hidden && location.hash==='#routing') history.replaceState(null,'',location.href.split('#')[0]);
+    });
+    window.addEventListener('hashchange',()=>setView(location.hash==='#routing'));
+    setView(location.hash==='#routing');
+  }
 
   // Overdamped relaxation in U = (x² − 1)² + y², in normalized units.
   // The two trials lie on y = 0, the front section of the plotted surface.
@@ -469,8 +516,16 @@
     area: plateLength * (totalOpening + 2 * count * channelDepth)
   }));
 
+  let fixedPlate = null, visiblePlate = -1;
+  const plates = document.querySelector('.plate-choices');
+  const plateButtons = Array.from(document.querySelectorAll('[data-channels]'));
+  const cyclePlates = document.getElementById('cycle-plates');
   function coldPlate(ctx, w, h, time) {
-    const stage = Math.floor(time / 4) % plateDesigns.length, age = time % 4;
+    const stage = fixedPlate ?? Math.floor(time / 4) % plateDesigns.length, age = time % 4;
+    if (visiblePlate!==stage) {
+      visiblePlate=stage;
+      plateButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===stage)));
+    }
     const { count, gap, fin } = plateDesigns[stage];
     const wide = w / h > 1.25;
     const scale = Math.min(w / 4.30, h / (wide ? 3.54 : 4.24));
@@ -510,18 +565,7 @@
     ctx.textBaseline = 'middle';
     ctx.font = '500 ' + Math.max(11.5, w*.034) + 'px "Helvetica Neue", sans-serif';
     ctx.fillStyle = '#effaff';
-    ctx.fillText(stage === 2 ? 'More channels expose more copper.' : 'How much copper touches the coolant?',w*.5,h*.085);
-
-    // One selection per build. The outer housing stays registered across cuts.
-    for (let i=0; i<plateDesigns.length; i++) {
-      const { count, area } = plateDesigns[i], x = w*(.21+.29*i), active = i===stage;
-      ctx.font = '500 ' + font + 'px "Helvetica Neue", sans-serif';
-      ctx.fillStyle = active ? '#f1f8ff' : '#a0b3cf';
-      ctx.fillText(count + ' channels',x,h*.721);
-      ctx.font = '500 ' + font*1.03 + 'px "Helvetica Neue", sans-serif';
-      ctx.fillStyle = active ? '#ffbe8c' : '#9cabc2';
-      ctx.fillText(area.toFixed(1) + ' mm²',x,h*.795);
-    }
+    ctx.fillText('Wetted copper at fixed flow area',w*.5,h*.085);
 
     const frame = perimeter(1.59,.86,.174,.088), opening = perimeter(1.46,.69,.105,.026);
     const copper = brushed('#99512f','#ffbb82','#bd6b46','#ec9764','#ffe0b5','#cc8152','#93502e');
@@ -567,7 +611,7 @@
       };
       stroke(ctx,Array.from({length:121},(_,j)=>at(j/120)),'#8eeaff76',line);
       ctx.save();
-      ctx.globalAlpha = Math.min(1, age/.25, (4-age)/.25);
+      ctx.globalAlpha = fixedPlate===null ? Math.min(1, age/.25, (4-age)/.25) : 1;
       for (let j=0; j<3; j++) {
         const tip = (.29*age + .137*i + j/3) % 1;
         const trail = Array.from({length:9},(_,k)=>at(Math.max(0,tip-(8-k)*.006)));
@@ -629,12 +673,16 @@
     return trials;
   }
   const trials = thermalTrials();
+  const predict = document.getElementById('predict');
+  const challenge = document.querySelector('.prediction');
+  let guessIndex = null, currentTrial = 0;
   function thermal(ctx, w, h, time) {
     // One normalized cycle per trial. The settling interval is omitted.
     const t = time % (trials.length * 3.6 + 1.8);
-    const index = Math.min(Math.floor(t / 3.6), trials.length - 1);
+    const index = guessIndex ?? Math.min(Math.floor(t / 3.6), trials.length - 1);
+    currentTrial = index;
     const { f, lag, degrees, done } = trials[index];
-    const progress = Math.min(1, (t / 3.6 - index) * 1.38);
+    const progress = guessIndex===null ? Math.min(1, (t / 3.6 - index) * 1.38) : 1;
     const phase = (progress - .25) * tau;
     const wave = (x, angle) => Math.exp(-lag*x) * cos(angle - lag*x);
     const amber = '#ffba7b', cyan = '#7ee8ff', white = '#e4efff';
@@ -690,9 +738,9 @@
     }
     const answer=progress>.68;
     text(Number(f.toFixed(4))+' Hz',left,.787*h,amber,'left',font*1.1);
-    text(answer ? Math.round(degrees)+'° lag' : 'Sampling…',w*.492,.787*h,cyan,'center',font*1.05);
+    text(answer ? Math.round(degrees)+'° lag' : 'Sampling…',guessIndex===null?w*.472:right,.787*h,cyan,guessIndex===null?'center':'right',font*1.05);
     const verdict = done ? 'On target' : (degrees>45 ? 'Lower frequency' : 'Raise frequency');
-    if(answer)text(verdict,right,.787*h,done?'#8bf3ce':white,'right',font*.96);
+    if(answer && guessIndex===null)text(verdict,right,.787*h,done?'#8bf3ce':white,'right',Math.min(font*.96,w*.033));
     ctx.restore();
   }
 
@@ -712,7 +760,11 @@
 
   const entries=[];
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const localMotion = document.querySelector('.instrument .motion-control');
+  let localPause = null;
   const isPaused=()=>{
+    if (guessIndex!==null) return true;
+    if (localPause!==null) return localPause;
     const setting=document.documentElement.dataset.motion;
     return setting ? setting==='paused' : reduced.matches;
   };
@@ -735,6 +787,12 @@
     raf=requestAnimationFrame(frame);
   }
   function update() {
+    if (localMotion) {
+      const stopped=isPaused();
+      localMotion.dataset.playing=String(!stopped);
+      localMotion.title=stopped ? 'Play this example' : 'Pause this example';
+      localMotion.setAttribute('aria-label',localMotion.title);
+    }
     if(raf) cancelAnimationFrame(raf);
     raf=0; last=0;
     entries.filter(e=>e.visible).forEach(draw);
@@ -766,13 +824,21 @@
     const index=details.findIndex(detail=>detail.open);
     if(index<0 || !captions[index]) return;
     if(mode!==index) {
+      guessIndex=null;
+      challenge.hidden=true;
+      localMotion.hidden=false;
+      predict.hidden=index!==3;
+      predict.textContent='Predict';
+      plates.hidden=cyclePlates.hidden=index!==2;
+      fixedPlate=null;
+      cyclePlates.setAttribute('aria-pressed','true');
       showingStill=isPaused();
       selectedAt=time-(showingStill ? stillAge[index] : 0);
       mode=index;
     }
     if(label) label.textContent=captions[index];
-    techEntry.canvas.closest('figure')?.setAttribute('aria-label',descriptions[mode]);
-    draw(techEntry);
+    techEntry.canvas.setAttribute('aria-label',descriptions[mode]);
+    update();
   }
   function openLinkedExample() {
     const target = details.find(detail=>detail.id===location.hash.slice(1));
@@ -781,8 +847,89 @@
     syncMode();
     target.closest('.tech-console').scrollIntoView({behavior:'instant',block:'center'});
   }
-  details.forEach(detail=>detail.addEventListener('toggle',syncMode));
+  details.forEach(detail=>{
+    // A selection always has a matching open description.
+    detail.querySelector('summary').addEventListener('click',event=>{
+      if (detail.open) event.preventDefault();
+    });
+    detail.addEventListener('toggle',syncMode);
+  });
+  function resumeExample() {
+    if (showingStill && !isPaused()) {
+      selectedAt=time;
+      showingStill=false;
+    }
+    update();
+  }
   if (techEntry) {
+    localMotion.addEventListener('click',()=>{
+      localPause=!isPaused();
+      resumeExample();
+    });
+    plateButtons.forEach((button,i)=>{
+      const {area,count}=plateDesigns[i];
+      button.querySelector('strong').textContent=area.toFixed(1)+' mm²';
+      button.setAttribute('aria-label',count+' channels, '+area.toFixed(1)+' square millimeters of wetted copper');
+      button.addEventListener('click',()=>{
+        fixedPlate=i;
+        cyclePlates.setAttribute('aria-pressed','false');
+        draw(techEntry);
+      });
+    });
+    cyclePlates.addEventListener('click',()=>{
+      if (fixedPlate!==null) {
+        selectedAt=time-fixedPlate*4;
+        fixedPlate=null;
+      }
+      showingStill=false;
+      localPause=false;
+      cyclePlates.setAttribute('aria-pressed','true');
+      update();
+    });
+
+    const prompt=challenge.querySelector('p');
+    const choices=challenge.querySelector('.prediction-choices');
+    const next=challenge.querySelector('#next-trial');
+    function ask(index) {
+      guessIndex=index;
+      const {degrees,done}=trials[index];
+      prompt.textContent=done ? 'On target at '+Math.round(degrees)+'°. The search took '+(index+1)+' trials.'
+        : 'Lag is '+Math.round(degrees)+'°. Which way should the frequency change to reach 45°?';
+      choices.hidden=done;
+      next.hidden=!done;
+      next.textContent=done ? 'Try again' : 'Next trial';
+      update();
+    }
+    predict.addEventListener('click',()=>{
+      const entering = guessIndex===null;
+      challenge.hidden=!entering;
+      localMotion.hidden=entering;
+      predict.textContent=entering ? 'Watch' : 'Predict';
+      if (entering) {
+        ask(trials[currentTrial].done ? 0 : currentTrial);
+        techEntry.canvas.closest('figure').scrollIntoView({block:'nearest',behavior:'instant'});
+        choices.querySelector('button').focus({preventScroll:true});
+      }
+      else {
+        selectedAt=time-guessIndex*3.6;
+        showingStill=false;
+        guessIndex=null;
+        localPause=false;
+        update();
+      }
+    });
+    choices.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
+      const lower=trials[guessIndex].degrees>45;
+      const right=(button.value==='lower')===lower;
+      prompt.textContent=(right?'Correct. ':'The model goes the other way. ')+(lower?'Lower frequency reduces lag.':'Higher frequency increases lag.');
+      choices.hidden=true;
+      next.hidden=false;
+      next.focus({preventScroll:true});
+    }));
+    next.addEventListener('click',()=>{
+      ask((guessIndex+1)%trials.length);
+      if (!choices.hidden) choices.querySelector('button').focus({preventScroll:true});
+    });
     openLinkedExample();
     window.addEventListener('hashchange',openLinkedExample);
   }
@@ -791,10 +938,7 @@
   reduced.addEventListener('change',update);
   document.addEventListener('visibilitychange',update);
   window.addEventListener('motionchange',()=>{
-    if (showingStill && !isPaused()) {
-      selectedAt=time;
-      showingStill=false;
-    }
-    update();
+    localPause=null;
+    resumeExample();
   });
 })();

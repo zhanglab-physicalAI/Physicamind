@@ -6,21 +6,47 @@ import { url } from '../lib/url';
 
 // Without an address in site.config.ts, the form checks the input but sends nothing.
 const action = siteConfig.careersFormAction || undefined;
+const overview = 'Choose a discipline to explore the design of a silicon ring resonator.';
+const disciplines = [
+  { layer: 1, name: 'AI research', question: 'Which ring radius should a model try next to reach a target wavelength?' },
+  { layer: 0, name: 'Physics', question: 'How much light enters the ring as the gap to the waveguide narrows?' },
+  { layer: -1, name: 'Chip engineering', question: 'Can we fabricate the same ring-to-waveguide gap across a wafer?' },
+  { layer: null, name: 'All layers', question: overview },
+];
+const email = (discipline = '') => 'mailto:' + siteConfig.contactEmail + '?subject=' +
+  encodeURIComponent('Careers at Physicamind' + (discipline ? ' — ' + discipline : ''));
 ---
 <BaseLayout page="careers" title="Careers" description="Physicamind. Build What Does Not Yet Exist."
   next={{ href: url('contact'), label: 'Contact' }}>
-  <section class="section" aria-labelledby="careers-title">
+  <section class="section careers-section" aria-labelledby="careers-title">
     <div class="shell split careers-grid">
-      <div class="careers-copy page-heading prose">
+      <div class="careers-copy page-heading">
         <div class="chapter">Careers</div>
         <h1 id="careers-title">Build What Does Not Yet Exist.</h1>
+      </div>
+      <figure class="careers-art">
+        <div class="careers-scene" role="group" aria-label="Explore the silicon ring resonator by discipline">
+          <canvas id="careers-art" role="img" aria-label="Three views of a silicon ring resonator. AI researchers explore ring geometries, physicists model light circulating in the ring and chip engineers lay out the die."></canvas>
+          {disciplines.map(({layer, name, question}) => (
+            <button type="button" data-layer={layer ?? 'all'} data-question={question}
+              data-email={email(layer === null ? '' : name)} aria-pressed={layer === null ? 'true' : 'false'}
+              aria-controls="careers-art careers-question">{name}</button>
+          ))}
+        </div>
+        <figcaption>
+          <p id="careers-question" role="status">{overview}</p>
+          {action ? (
+            <button class="careers-apply" type="button" aria-haspopup="dialog">Open application <Icon name="arrow-up-right" /></button>
+          ) : (
+            <a class="careers-apply" href={email()}>Email your CV <Icon name="arrow-up-right" /></a>
+          )}
+        </figcaption>
+      </figure>
+      <div class="careers-copy careers-body prose">
         <p>We are bringing together exceptional minds in artificial intelligence, physics, and semiconductor engineering to reinvent the physical foundations of computing.</p>
         <p>We value intellectual curiosity, original thinking, scientific rigor, and the ambition to challenge what is considered possible.</p>
-        <button class="button" type="button" data-open="cv-dialog">Join Us <Icon name="arrow-up-right" /></button>
+        <button class="button" type="button" data-open="cv-dialog" aria-haspopup="dialog">Join Us <Icon name="arrow-up-right" /></button>
       </div>
-      <figure class="careers-art" role="img" aria-label="A photonic chip concept brings three disciplines together. AI researchers explore ring geometries, physicists model light circulating in the ring and chip engineers lay out the device. Their views align on one silicon ring resonator.">
-        <canvas id="careers-art" aria-hidden="true"></canvas>
-      </figure>
     </div>
   </section>
 
@@ -30,8 +56,11 @@ const action = siteConfig.careersFormAction || undefined;
       <button type="button" class="close" aria-label="Close application form"><Icon name="close" /></button>
     </div>
     <h2 id="cv-title">Join Us</h2>
-    <p class="form-note">{action ? 'Send your name, email and CV to the Physicamind team.' : 'Online applications open soon. This form does not send your details yet.'}</p>
+    <p class="form-note">{action ? 'Send your name, email and CV to the Physicamind team.' : (
+      <>This form is a local preview. To get in touch, email your CV to <a href={email()}>{siteConfig.contactEmail}</a>.</>
+    )}</p>
     <form method="post" enctype="multipart/form-data" action={action}>
+      {action && <input type="hidden" name="discipline" disabled />}
       <label for="candidate-name">Name</label>
       <input id="candidate-name" name="name" type="text" autocomplete="name" required maxlength="150" pattern=".*\S.*" title="Enter your name.">
       <label for="candidate-email">Email</label>
@@ -43,7 +72,7 @@ const action = siteConfig.careersFormAction || undefined;
         <small>PDF, DOC or DOCX · up to 10 MB</small>
         <input id="candidate-cv" name="cv" type="file" accept=".pdf,.doc,.docx" required aria-describedby="file-label">
       </div>
-      <button class="button" type="submit">Submit application <Icon name="arrow-right" /></button>
+      <button class="button" type="submit">{action ? 'Submit application' : 'Preview application'} <Icon name="arrow-right" /></button>
       <p class="form-response" role="status"></p>
     </form>
   </dialog>

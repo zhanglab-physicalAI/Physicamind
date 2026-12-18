@@ -10,8 +10,8 @@ import { url } from '../lib/url';
   const scenes = [
     { name: "crystal", start: 0, still: 0 },
     { name: "wafer", start: 5, still: 7 },
-    { name: "layout", start: 11, still: 12 },
-    { name: "assembly", start: 14.4, still: 15 },
+    { name: "layout", start: 10.3, still: 12 },
+    { name: "assembly", start: 14.4, still: 15, posterTime: 16.23 },
     { name: "bonding", start: 18, still: 19 },
     { name: "station", start: 22.4, still: 23 },
     { name: "test", start: 25.6, still: 27 },
@@ -24,15 +24,42 @@ import { url } from '../lib/url';
     active = scene;
     hero.dataset.scene = scene.name;
   }
-  // Switch framing at the film cuts without updating the DOM between them.
+  // Apply the same camera to the video and paused posters. Match the final
+  // via to the opening atom and keep both probe pads inside a portrait crop.
+  const film = video.parentElement;
+  let cover = 1, portrait = 0, framing = '';
+  function ease(t, start, end) {
+    const u = Math.max(0, Math.min(1, (t-start)/(end-start)));
+    return u*u*(3-2*u);
+  }
+  function frameAt(t) {
+    const opening = 1-ease(t,9.95,10.6)+ease(t,34.33,35.94);
+    const layout = portrait*(ease(t,9.95,10.6)-ease(t,14.4,15.6));
+    const probe = portrait*(ease(t,24.5,25.6)-ease(t,28.2,29.35));
+    const zoom = 1+(cover-1)*opening+.52*layout+.82*probe;
+    const next = 'translateX('+(24*probe).toFixed(2)+'%) scale('+zoom.toFixed(4)+')';
+    if (framing===next) return;
+    framing=next;
+    film.style.setProperty('--framing',next);
+  }
+  new ResizeObserver(([{contentRect:{width,height}}])=>{
+    if (!width || !height) return;
+    const ratio = width/height;
+    cover = Math.min(2.25,Math.max(ratio*9/16,16/9/ratio));
+    portrait = Math.max(0,Math.min(1,(1.55-ratio)/.65));
+    frameAt(video.hidden ? (active.posterTime ?? active.still) : video.currentTime);
+  }).observe(film);
+
   function track() {
     if (!video.seeking && !video.hidden) {
       select(scenes.findLast(scene => scene.start <= video.currentTime) || scenes[0]);
+      frameAt(video.currentTime);
     }
     if (!video.paused) request = requestAnimationFrame(track);
   }
   function poster(scene) {
     select(scene);
+    frameAt(scene.posterTime ?? scene.still);
     still.src = url('assets/process-' + scene.still + '.webp');
     video.hidden = true;
     still.hidden = false;
