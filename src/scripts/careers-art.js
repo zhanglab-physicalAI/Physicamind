@@ -174,7 +174,6 @@
     ctx.translate(width/2,height/2); ctx.scale(k,k);
     const t=time%12;
     const aligned=ease((t-5.2)/2.25)*(1-ease((t-9.65)/2.35));
-    const reveal=1-ease(aligned*3.9);
     const yaw=-.52+.13*sin(t*tau/12), tilt=.43+.28*aligned;
     const scale=1+.46*aligned, spacing=148*(1-aligned);
     const anchor=-12*aligned;
@@ -219,31 +218,6 @@
     });
     ctx.restore();
     plane(0,light);
-
-    const font=Math.max(18,10.8/k);
-    function label(z,x,y,role,task,ink) {
-      const side=Math.sign(x), [u,v]=local(121*side,55*side,z);
-      ctx.save(); ctx.globalAlpha=reveal;
-      ctx.textAlign=side<0 ? 'left':'right';
-      ctx.font='500 '+font+'px "Helvetica Neue", Helvetica, sans-serif';
-      ctx.fillStyle=ink; ctx.fillText(role,x,y);
-      ctx.font='400 '+font*.9+'px "Helvetica Neue", Helvetica, sans-serif';
-      ctx.fillStyle='#cfdbf2'; ctx.fillText(task,x,y+font*1.22);
-      const start=y+(z<0 ? -font*1.45 : font*1.85);
-      ctx.beginPath();ctx.moveTo(x,start);ctx.lineTo(x,v);ctx.lineTo(u,v);
-      ctx.lineWidth=1.1;ctx.strokeStyle=ink+'96';ctx.stroke();
-      point(u,v,3,ink); ctx.restore();
-    }
-    const edge=font>21 ? 315 : 305;
-    label(1,-edge,-232,'AI researchers','Explore ring sizes','#a7bcff');
-    label(0,edge,font>21 ? -232 : -132,'Physicists','Model the light','#78eaff');
-    label(-1,-edge,font>21 ? 228 : 211,'Chip engineers','Lay out the die','#ffca92');
-    if (aligned>.72) {
-      ctx.save(); ctx.globalAlpha=ease((aligned-.72)/.28);ctx.textAlign='center';
-      ctx.fillStyle='#e5f4ff';ctx.font='500 '+Math.max(22,font)+'px "Helvetica Neue", Helvetica, sans-serif';
-      ctx.fillText('Silicon ring resonator',0,243);
-      ctx.restore();
-    }
   }
 
   let width=0,height=0,dpr=1,visible=false,previous=0,frame=0;

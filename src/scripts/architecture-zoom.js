@@ -3,9 +3,6 @@
 
   const figure = document.getElementById('architecture-figure');
   const canvas = document.getElementById('architecture-zoom');
-  const label = document.getElementById('architecture-label');
-  const slider = document.getElementById('architecture-position');
-  const replay = document.getElementById('architecture-replay');
   const screen = canvas?.getContext('2d');
   if (!screen || !figure) return;
 
@@ -387,15 +384,25 @@
   const atom=child(transistor,'atom','Silicon · four nearest neighbors',[-.55,.14,tier],.018,4.58,atomArt);
   const stages=[atom,transistor,cell,die,board];
 
-  let width=0,height=0,dpr=1,position=0,visible=false,playing=true,raf=0,previous=0;
+  // The zoom loops on its own: hold on the atom, pull back to the board, hold, zoom back in.
+  // With reduced motion it rests on the CFET.
+  const duration=23000,holdIn=1500,holdOut=3000,cycle=holdIn+duration+holdOut+duration,still=.25;
+  function positionAt(t) {
+    t%=cycle;
+    if(t<holdIn) return 0;
+    t-=holdIn;
+    if(t<duration) return t/duration;
+    t-=duration;
+    if(t<holdOut) return 1;
+    return 1-(t-holdOut)/duration;
+  }
+  let width=0,height=0,dpr=1,clock=0,position=0,visible=false,raf=0,previous=0;
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const duration=23000;
-  let lastText='';
   function render() {
     if(!width || !height) return;
     // Hold on each view long enough to see the channel and the two logic states.
     const raw=position*4,from=Math.min(3,Math.floor(raw)),t=smooth(.24,.80,raw-from);
-    const level=from+t,nearest=Math.round(level),compact=width<570;
+    const level=from+t;
     high=position<.49 || position>.55;
     const angle=.31+.11*Math.sin(tau*position-.9)
       +.19*Math.sin(tau*(position-.26)*2.5)*(1-smooth(.40,.60,position));
@@ -433,65 +440,25 @@
     layer(transistor,smooth(.27,.82,level)*(1-smooth(3,3.38,level)));
     layer(transistor,showCell,g=>wiring(g,true));
     layer(atom,1-smooth(.36,.82,level));
-
-    const note=1-smooth(.012,.153,Math.abs(level-nearest));
-    const stage=stages[nearest];
-    const labels=[
-      [[[0,0,0],'Si atom',.09,.47]],
-      [[[0,0,.767],'Shared gate',.12,.11],
-        [[.66,.20,tier],'nMOS',compact ? .945 : .92,compact ? .152 : .27,'#ffb79d'],
-        [[.66,.20,-tier],'pMOS',compact ? .945 : .92,compact ? .853 : .76,'#9bd8ff']],
-      [[[-1.80*deviceScale,0,tier*deviceScale],'GND',.085,.20,high?'#ffe4ad':null],
-        [[-1.80*deviceScale,0,-tier*deviceScale],'VDD',.085,.84,high?null:'#96faff'],
-        [[.85*deviceScale,-.25*deviceScale,1.043*deviceScale],high?'IN  1':'IN  0',.86,.11],
-        [[1.80*deviceScale,0,0],high?'OUT  0':'OUT  1',.935,compact ? .805 : .68,high?'#ffe4ad':'#96faff']],
-      [[[cellX,cellY,.036],'Logic cells',.085,.88],[[.88,-.36,.022],'Memory',.91,.1]],
-      [[[chipX,chipY,chipZ],'Package',.085,.13],[[1.63,-.28,.012],'Edge contacts',.925,.85]]
-    ];
-    if(note>.05) {
-      screen.save();screen.globalAlpha=note;
-      screen.font=(compact?11:14)+'px ui-monospace, SFMono-Regular, Consolas, monospace';
-      screen.textBaseline='middle';
-      for(const [relative,title,fx,fy,ink] of labels[nearest]) {
-        const [u,v]=project(relative.map((q,k)=>stage.origin[k]+q*stage.unit));
-        const a=[x0+u*magnification,y0+v*magnification];
-        if(stage===atom) a[0]-=stage.unit*magnification*.33;
-        const side=fx<.5?1:-1;
-        const x=fx*width,y=fy*height,lineEnd=x+side*(screen.measureText(title).width+7);
-        const points=[a,[lineEnd+side*(compact?6:23),y],[lineEnd,y]];
-        shape(screen,points,null,'#0b1b3588',2.8);
-        shape(screen,points,null,'#bad9f1',1);
-        screen.fillStyle=ink||'#ccf8ff';screen.beginPath();screen.arc(...a,2.3,0,tau);screen.fill();
-        screen.textAlign=side===1?'left':'right';
-        screen.lineWidth=4;screen.strokeStyle='#101e38';screen.strokeText(title,x,y);
-        screen.fillText(title,x,y);
-      }
-      screen.restore();
-    }
-    const caption=stage===cell ? (high?'CFET inverter · 1\u00a0→\u00a00':'CFET inverter · 0\u00a0→\u00a01') : stage.label;
-    if(lastText!==caption) {
-      lastText=caption;figure.dataset.stage=stage.id;
-      if(label) label.textContent=caption;
-      if(slider) slider.setAttribute('aria-valuetext',caption);
-    }
-    if(slider) slider.value=String(Math.round(position*1000));
   }
   function paused() {
     return document.documentElement.dataset.motion==='paused' || (!document.documentElement.dataset.motion && reduce.matches);
   }
   function frame(now) {
     raf=0;
-    if(!visible || document.hidden || paused() || !playing || position>=1) {previous=0;return;}
-    if(previous) position=Math.min(1,position+Math.min(100,now-previous)/duration);
-    previous=now;render();
-    if(position<1) raf=requestAnimationFrame(frame);else previous=0;
+    if(!visible || document.hidden || paused()) {previous=0;return;}
+    if(previous) clock+=Math.min(100,now-previous);
+    previous=now;position=positionAt(clock);render();
+    raf=requestAnimationFrame(frame);
   }
   function refresh() {
     if(raf) cancelAnimationFrame(raf);
     raf=0;previous=0;
+    if(paused() && !clock) position=still;
     if(visible && !document.hidden) {
+      if(!paused() && !clock) position=0;
       render();
-      if(playing && !paused() && position<1) raf=requestAnimationFrame(frame);
+      if(!paused()) raf=requestAnimationFrame(frame);
     }
   }
   new ResizeObserver(([entry])=>{
@@ -500,8 +467,6 @@
     canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));refresh();
   }).observe(canvas);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh();}).observe(canvas);
-  slider?.addEventListener('input',()=>{playing=false;position=clamp(Number(slider.value)/1000);refresh();});
-  replay?.addEventListener('click',()=>{position=0;playing=true;refresh();});
   reduce.addEventListener('change',refresh);document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pageshow',refresh);
   window.addEventListener('motionchange',refresh);

@@ -66,12 +66,9 @@ a, button, summary, input { -webkit-tap-highlight-color: transparent; }
 /* Two columns, text first. The about, careers and contact pages use this. */
 .split { display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; gap: 7vw; }
 
-/* The model and instrument share a frame and a compact caption. */
+/* Animated figures in a frame. The pictures explain themselves: no captions, legends or controls. */
 .figure { position: relative; overflow: hidden; border: 1px solid var(--rule); }
 .figure canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.figure figcaption { position: absolute; left: 1.4375rem; bottom: 1.1875rem; display: flex; gap: 1.1875rem; color: var(--copy); font-family: var(--mono); font-size: .5625rem; letter-spacing: .07em; text-transform: uppercase; }
-.figure figcaption span { display: inline-flex; align-items: center; gap: .375rem; }
-.figure figcaption span::before { content: ""; flex: none; width: .3125rem; height: .3125rem; border-radius: 50%; background: #78a2ff; }
 
 @media (max-width: 700px) {
   .section { padding-block: 2.625rem; }
@@ -95,10 +92,6 @@ a, button, summary, input { -webkit-tap-highlight-color: transparent; }
 #navigation a::after { content: ""; position: absolute; right: 0; bottom: 3px; left: 0; height: 2px; background: #799cff; transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
 #navigation a[aria-current]::after, #navigation a:hover::after { transform: scaleX(1); }
 .mobile-nav-button { display: none; }
-.motion-control { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid #52637b; border-radius: 50%; color: #d4e1f3; }
-.motion-control:hover { background: #234276; }
-.motion-control .icon { width: .9375rem; height: .9375rem; stroke-width: 2.2; }
-[data-motion="playing"] .motion-control path:last-child, [data-motion="paused"] .motion-control path:first-child { display: none; }
 
 footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee; }
 .footer-inner { min-height: var(--footer-height); }
@@ -125,7 +118,6 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 }
 @media (max-width: 700px) {
   .header-tools { gap: .6875rem; }
-  .motion-control { width: 2.375rem; height: 2.375rem; }
   .mobile-nav-button { display: grid; place-content: center; gap: .3125rem; width: 2.625rem; height: 2.4375rem; padding: 0; border: 1px solid #586478; border-radius: 1.5rem; }
   .mobile-nav-button span { display: block; width: 1rem; height: 1px; background: white; transition: transform .2s; }
   .mobile-nav-button[aria-expanded="true"] span:first-child { transform: translateY(3px) rotate(45deg); }
@@ -183,7 +175,6 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 /* ---------- About ---------- */
 
 .feedback-figure { aspect-ratio: 1.26; background: radial-gradient(ellipse at 53% 45%, #172840, var(--surface) 78%); }
-.feedback-figure figcaption span:last-child::before { background: #ffb56f; }
 .vision { display: grid; grid-template-columns: .64fr 1.1fr; align-items: start; gap: 7vw; margin-top: clamp(2.5rem, 5vw, 5.3125rem); padding-top: clamp(1.875rem, 3.5vw, 3.4375rem); border-top: 1px solid var(--rule); }
 .vision-tabs { display: flex; gap: 1.625rem; width: max-content; border-bottom: 1px solid var(--rule); }
 .vision-tabs button { margin-bottom: -1px; padding: 0 0 .75rem; border-bottom: 2px solid transparent; color: var(--muted); font-size: .875rem; }
@@ -193,12 +184,10 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 
 @media (max-width: 960px) {
   .about-opening { gap: 4.5vw; }
-  .feedback-figure figcaption { left: .75rem; gap: .4375rem; font-size: .5rem; }
 }
 @media (max-width: 700px) {
   .about-opening { row-gap: 1.375rem; }
   .feedback-figure { aspect-ratio: 1.63; }
-  .feedback-figure figcaption { bottom: .625rem; letter-spacing: .02em; }
   .vision { grid-template-columns: 1fr; row-gap: 1.375rem; }
 }
 
@@ -209,25 +198,12 @@ footer { border-top: 1px solid #283044; background: var(--night); color: #d6deee
 .architecture-heading > .chapter { margin-bottom: .875rem; }
 .architecture-heading h1 { font-size: clamp(2.75rem, 5vw, 5.625rem); }
 
-#architecture-figure { --controls-height: 3.5625rem; display: grid; grid-template: "scene scene" "caption controls" / minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; overflow: hidden; border: 1px solid #2a374a; background: #081120; }
-/* Reserve room for the heading, caption and controls between the sticky bars. */
-#architecture-zoom { grid-area: scene; display: block; width: 100%; height: clamp(20rem, min(51vw, 100svh - var(--header-height) - var(--footer-height) - 11.2vw - 2.75rem - var(--controls-height)), 40rem); }
-#architecture-label { grid-area: caption; padding-left: clamp(.875rem, 2vw, 2rem); color: #d3dfe9; font: .75rem/1.35 var(--mono); }
-.architecture-controls { grid-area: controls; display: flex; align-items: center; gap: clamp(.75rem, 2vw, 1.6875rem); min-height: var(--controls-height); padding-right: clamp(.75rem, 2vw, 2rem); }
-#architecture-position { appearance: none; width: clamp(6.25rem, 18vw, 15rem); height: 2rem; margin: 0; background: transparent; cursor: pointer; }
-#architecture-position::-webkit-slider-runnable-track { height: 2px; background: #526681; }
-#architecture-position::-moz-range-track { height: 2px; background: #526681; }
-#architecture-position::-webkit-slider-thumb { appearance: none; width: .75rem; height: .75rem; margin-top: -.3125rem; border: 2px solid #c7ddf9; border-radius: 50%; background: #365476; }
-#architecture-position::-moz-range-thumb { width: .5625rem; height: .5625rem; border: 2px solid #c7ddf9; border-radius: 50%; background: #365476; }
-#architecture-replay { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 1px solid #53637b; border-radius: 50%; color: #dfeaf9; }
-#architecture-replay:hover { background: #233651; color: white; }
+#architecture-figure { overflow: hidden; border: 1px solid #2a374a; background: #081120; }
+/* Reserve room for the heading between the sticky bars. */
+#architecture-zoom { display: block; width: 100%; height: clamp(20rem, min(51vw, 100svh - var(--header-height) - var(--footer-height) - 11.2vw - 2.75rem), 40rem); }
 
 .tech-console { display: grid; grid-template: "capabilities instrument" / .86fr 1.15fr; align-items: start; column-gap: 6vw; margin-top: clamp(3rem, 6vw, 6.25rem); }
 .instrument { --ratio: 1.13; grid-area: instrument; position: sticky; top: calc(var(--header-height) + 1.875rem); aspect-ratio: var(--ratio); border-color: #29354e; background: radial-gradient(ellipse at 50% 48%, #102142, #080f21 86%); }
-.instrument figcaption { right: 3.625rem; color: #c0d3f5; }
-.instrument figcaption span { gap: .5rem; }
-.instrument figcaption span::before { background: #76a2ff; }
-.instrument .motion-control { position: absolute; right: .8125rem; bottom: .5625rem; width: 2.25rem; height: 2.25rem; }
 .capabilities { grid-area: capabilities; border-top: 1px solid #394354; }
 .capabilities details { border-bottom: 1px solid #394354; }
 .capabilities summary { display: flex; align-items: center; justify-content: space-between; gap: .875rem; padding: 1.0625rem 0; color: #bfc7d4; font-size: clamp(1.25rem, 1.62vw, 1.8125rem); line-height: 1.15; letter-spacing: -.04em; list-style: none; cursor: pointer; }
@@ -249,15 +225,9 @@ details[open] .expand-icon::after { transform: none; }
 }
 @media (max-width: 700px) {
   .technology-section { padding-top: 2.625rem; }
-  #architecture-figure { --controls-height: 3.125rem; }
-  #architecture-zoom { height: clamp(12rem, min(87vw, 100svh - var(--header-height) - var(--footer-height) - 12rem - var(--controls-height)), 28.75rem); }
-  #architecture-label { font-size: .625rem; }
-  #architecture-position { width: clamp(4rem, 16vw, 6.25rem); }
-  .architecture-controls { gap: .5625rem; }
+  #architecture-zoom { height: clamp(12rem, min(87vw, 100svh - var(--header-height) - var(--footer-height) - 12rem), 28.75rem); }
   .tech-console { grid-template: "capabilities" "instrument" / 1fr; row-gap: 1.375rem; }
   .instrument { --ratio: 1.45; position: relative; top: auto; }
-  .instrument .motion-control { right: .3125rem; bottom: 3px; width: 2rem; height: 2rem; }
-  .instrument figcaption { right: 2.625rem; bottom: .75rem; left: .75rem; font-size: clamp(.5rem, 2.3vw, .625rem); letter-spacing: .035em; }
   .tech-prose { display: block; }
   .tech-prose h2 { margin-bottom: 1rem; }
 }

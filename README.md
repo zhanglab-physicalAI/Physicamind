@@ -36,7 +36,7 @@ Scripts in `src/scripts/`:
 | Careers | `cv-form.js`, `careers-art.js` (ring resonator) |
 | Contact | `contact-art.js` |
 
-The motion controls honor reduced motion and save the pause setting for the session.
+Every animation plays and loops on its own, with no controls, captions, legends or labels: the pictures explain themselves. With reduced motion turned on, each one shows a still frame.
 The homepage film and its scene stills are in `public/assets/process*`.
 
 ## Before the official launch
