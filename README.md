@@ -42,8 +42,9 @@ Scripts in `src/scripts/`:
 
 Every animation plays and loops on its own, with no controls, captions, legends or labels: the
 pictures explain themselves. With reduced motion turned on, each one shows a still frame.
-The homepage film and its scene stills are in `public/assets/process*`. The site plays the film from
-the silicon crystal to the chip layout (0 to 14.3 s) and loops; the rest of the file is not shown.
+The homepage plays the complete 36-second film using the video element’s native loop. Check
+`#assembly`, `#testing` and `#pcb` to preview the later scenes. Each scene has a matching still
+in `public/assets/process*` for visitors who prefer reduced motion.
 
 ## Before the official launch
 
