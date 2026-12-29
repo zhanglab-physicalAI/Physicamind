@@ -8,6 +8,7 @@ coding tools alike. Claude Code reads it through `CLAUDE.md`.
 - Pull first: other people push to `main` too.
 - Commit and push straight to `main`. There are no branches or pull requests.
 - Every push to `main` deploys the live site: https://zhanglab-physicalai.github.io/Physicamind/
+  It also sends the site and `server/Caddyfile` to our own server (see README.md).
 - `npm run check` tests the rules below that a script can test. It also runs at the start of
   `npm run build` and in the deploy. If it fails, nothing is deployed and the live site stays as it
   was. Fix the change; don't weaken the check.

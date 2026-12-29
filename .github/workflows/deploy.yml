@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy the site
 
 on:
   push:
@@ -46,3 +46,33 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Packs the site for our own server, which looks for a new package every 2 minutes (see server/).
+  server:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # Also runs the rule check first, so a change that breaks a rule is never published.
+      - run: npm run build
+        env:
+          SITE_URL: https://physicamind.com
+      - name: Check the web server settings
+        run: docker run --rm -v "$PWD/server/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+      - name: Publish the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir package
+          mv dist package/site
+          cp server/Caddyfile package/
+          tar -czf site.tar.gz -C package .
+          gh release view site > /dev/null 2>&1 || gh release create site --prerelease --title "Website package" \
+            --notes "The newest build of the site. Our server downloads it from here. Every push to main replaces it."
+          gh release upload site site.tar.gz --clobber

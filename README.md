@@ -28,6 +28,7 @@ npm run preview    # serves dist/
 | Icons | `src/components/Icon.astro` |
 | Styles | `src/styles/styles.css` (one section per page) |
 | Film, images, favicon | `public/assets/` |
+| Web server settings, server setup | `server/` |
 
 Scripts in `src/scripts/`:
 
@@ -57,5 +58,31 @@ Set these in `src/site.config.ts`:
 ## Publish
 
 Each push to `main` runs `.github/workflows/deploy.yml`, which checks the site rules, builds the site
-and publishes it on GitHub Pages. If the check fails, nothing is published. The workflow reads the address from the repository's Pages settings, so a custom
-domain set there works without code changes.
+and publishes it in two places. If the check fails, nothing is published.
+
+- **GitHub Pages**, at the address in the repository's Pages settings.
+- **Our own server**: the workflow puts the site, built for `physicamind.com`, in the release named
+  "Website package". The server looks there every 2 minutes and switches to a new version by itself.
+  No passwords or keys are involved. If a package is faulty, the server keeps the version it has.
+
+## Our own server
+
+An Amazon Lightsail server with Ubuntu and the web server [Caddy](https://caddyserver.com). To set up a new one:
+
+1. In [Lightsail](https://lightsail.aws.amazon.com), choose **Create instance**: Linux/Unix, OS Only,
+   Ubuntu 24.04, dual-stack, the plan with 1 GB memory. Under **Add launch script**, paste:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/zhanglab-physicalAI/Physicamind/main/server/setup.sh -o /root/setup.sh && bash /root/setup.sh
+   ```
+
+2. Under **Networking**, create a static IP and attach it to the instance. Without it, the address
+   changes when the instance is stopped and started.
+3. On the instance's own **Networking** tab, add the rule **HTTPS** (TCP 443) to the IPv4 firewall.
+4. After about 5 minutes the site is at `http://` followed by the static IP.
+5. In the domain's DNS, add two A records, `@` and `www`, with the static IP. Leave the email
+   records as they are. HTTPS starts by itself on the first visit, which takes a few seconds longer.
+
+To use another domain name, change it in `server/Caddyfile` and in `SITE_URL` in the workflow. Both reach the
+server with the next push. Changes to `server/setup.sh` don't: run it again on the server.
+The server installs security updates by itself and restarts at 09:00 UTC when one needs it.

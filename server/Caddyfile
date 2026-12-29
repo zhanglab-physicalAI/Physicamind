@@ -1,0 +1,56 @@
+# Settings of the web server (Caddy) on our Lightsail server. A push to main sends this file along
+# with the site, and the server switches to it by itself. See "Our own server" in README.md.
+{
+	# Certificates are requested on the first visit to a name, not before. So the server can run on
+	# its IP address first, and HTTPS starts by itself once the domain points here.
+	on_demand_tls {
+		ask http://127.0.0.1:9123
+	}
+}
+
+(site) {
+	root * /srv/physicamind/current/site
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
+
+	# Files in _astro get a new name when they change. Browsers check all others for a newer version.
+	@renamed path /_astro/*
+	@others not path /_astro/*
+	header @renamed Cache-Control "public, max-age=31536000, immutable"
+	header @others Cache-Control no-cache
+
+	try_files {path} {path}.html
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+physicamind.com {
+	tls {
+		on_demand
+	}
+	import site
+}
+
+www.physicamind.com {
+	tls {
+		on_demand
+	}
+	redir https://physicamind.com{uri} permanent
+}
+
+# The plain IP address, for looking at the site before the domain points here.
+http:// {
+	import site
+}
+
+# Tells Caddy which names may get a certificate. Reachable only from the server itself.
+http://127.0.0.1:9123 {
+	bind 127.0.0.1
+	@ours query domain=physicamind.com domain=www.physicamind.com
+	respond @ours 200
+	respond 403
+}
